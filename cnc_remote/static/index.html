@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CNC Remote</title>
+<style>
+body{font:18px sans-serif;margin:8px;background:#111;color:#eee}
+#st{padding:8px;background:#222;border-radius:6px;margin-bottom:8px;white-space:pre-line}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+button{min-height:56px;font-size:20px;border:0;border-radius:8px;background:#2a6;color:#fff}
+button.off{opacity:.35}
+select,input{font-size:20px;min-height:48px;width:100%}
+.r{display:flex;gap:8px}.r button{flex:1}
+</style></head><body>
+<div id="st">Disconnesso</div>
+<div class="g" id="jog"></div>
+<label>Passo (mm) <select id="step"><option>0.1<option selected>1<option>10</select></label>
+<label>Velocità <span id="fv">1000</span> mm/min
+<input id="feed" type="range" min="100" max="5000" step="100" value="1000"></label>
+<div class="r" style="margin-top:8px">
+<button data-rt="hold">Pausa</button><button data-rt="resume">Riprendi</button>
+<button data-rt="cancel" style="background:#c33">Stop jog</button></div>
+<script>
+const $=id=>document.getElementById(id);
+let ws,state="";
+const pin=localStorage.pin||(localStorage.pin=prompt("PIN"));
+const send=o=>ws&&ws.readyState==1&&ws.send(JSON.stringify(o));
+for(const [a,i] of [["X",0],["Y",1],["Z",2]])for(const s of [-1,1]){
+  const b=document.createElement("button");b.textContent=a+(s<0?"−":"+");
+  b.onclick=()=>{const d=[0,0,0];d[i]=s;
+    send({jog:{x:d[0],y:d[1],z:d[2],step:+$("step").value,feed:+$("feed").value}})};
+  $("jog").append(b)}
+document.querySelectorAll("[data-rt]").forEach(b=>b.onclick=()=>send({rt:b.dataset.rt}));
+$("feed").oninput=()=>$("fv").textContent=$("feed").value;
+function enable(){const ok=state=="Idle"||state=="Jog";
+  document.querySelectorAll("#jog button").forEach(b=>b.classList.toggle("off",!ok))}
+function connect(){
+  ws=new WebSocket((location.protocol=="https:"?"wss://":"ws://")+location.host+"/ws?pin="+encodeURIComponent(pin));
+  ws.onmessage=e=>{const m=JSON.parse(e.data);
+    if(m.status){const p=m.status.slice(1,-1).split("|");state=p[0].split(":")[0];
+      $("st").textContent=p.filter(x=>/^(MPos|WPos)/.test(x)).join("\n")?state+"\n"+p.filter(x=>/^(MPos|WPos)/.test(x)).join("\n"):state;enable()}
+    else if(m.error)$("st").textContent="Errore: "+m.error};
+  ws.onclose=()=>{$("st").textContent="Disconnesso";state="";enable();setTimeout(connect,2000)}}
+connect();
+</script></body></html>
