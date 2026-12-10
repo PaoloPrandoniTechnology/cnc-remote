@@ -16,25 +16,33 @@ class Bridge:
         self.listeners = []
         self.last_candle_status = float("-inf")
 
+    @staticmethod
+    def _try(fn, *args) -> None:
+        # a failing port or listener must never end the bridge or starve the others
+        try:
+            fn(*args)
+        except Exception as e:
+            log.warning("%s failed: %s", getattr(fn, "__qualname__", fn), e)
+
     def send_phone(self, data: bytes) -> None:
         out = self.router.to_grbl("phone", data)
         if out:
-            self.grbl.write(out)
+            self._try(self.grbl.write, out)
 
     def _on_grbl(self, data: bytes) -> None:
         for dest, line in self.router.from_grbl(data):
             if dest in ("candle", "all"):
-                self.candle.write(line)
+                self._try(self.candle.write, line)
             if dest in ("phone", "all"):
                 for cb in self.listeners:
-                    cb(line)
+                    self._try(cb, line)
 
     def _on_candle(self, data: bytes) -> None:
         if b"?" in data:
             self.last_candle_status = time.monotonic()
         out = self.router.to_grbl("candle", data)
         if out:
-            self.grbl.write(out)
+            self._try(self.grbl.write, out)
 
     def _reader(self, port, handler, loop, stop):
         while not stop.is_set():
