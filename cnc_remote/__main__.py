@@ -14,7 +14,7 @@ from serial.tools.list_ports import comports
 from .bridge import Bridge
 from .router import Router
 from .tray import start_tray
-from .virtual_port import install_pair, open_pty, pair_present, uninstall_pair
+from .virtual_port import firewall_open, install_pair, open_pty, pair_present, uninstall_pair
 from .web import make_app
 
 
@@ -140,6 +140,12 @@ def _main(argv=None) -> int:
     info = f"http://{lan_ip()}:{a.http}  PIN {pin}"
     print(f"Apri sul telefono: {info}")
     print(f"In Candle usa la porta: {where}")
+    if sys.platform == "win32":
+        try:
+            firewall_open(a.http)
+        except RuntimeError as e:  # not fatal: the PC itself can still use the page
+            show_error(f"{e}\n\nIl telefono non riuscirà a collegarsi finché la porta {a.http} "
+                       "non è consentita nel firewall (reti private).")
     router = Router()
     try:
         asyncio.run(run(Bridge(grbl, candle_side, router), router, pin, a.http, info))

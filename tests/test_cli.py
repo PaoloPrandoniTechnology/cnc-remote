@@ -7,7 +7,8 @@ from cnc_remote import __main__ as cli
 
 @pytest.fixture(autouse=True)
 def boxes(monkeypatch):
-    """Record error windows instead of opening real ones."""
+    """Record error windows instead of opening real ones; never touch the real firewall."""
+    monkeypatch.setattr(cli, "firewall_open", lambda port: None)
     shown = []
     monkeypatch.setattr(cli, "ctypes", SimpleNamespace(windll=SimpleNamespace(
         user32=SimpleNamespace(MessageBoxW=lambda h, msg, title, flags: shown.append(msg)))))

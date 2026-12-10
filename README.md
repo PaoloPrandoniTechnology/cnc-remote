@@ -61,7 +61,8 @@ così Candle non perde mai il conto durante una lavorazione.
 4. **Solo la prima volta** Windows mostra due richieste:
    - *"Consentire a questa app di apportare modifiche?"* → **Sì**. Serve per creare le porte virtuali
      (usa il driver gratuito [com0com](https://sourceforge.net/projects/com0com/), già incluso).
-   - *Windows Firewall* → consenti l'accesso sulle **reti private**. Serve perché il telefono possa collegarsi.
+   - Una seconda richiesta di amministratore per **aprire la porta web nel firewall** → **Sì**.
+     Serve perché il telefono possa collegarsi (vale per le reti private, come quella di casa).
 5. Nella finestra nera (la console) compare qualcosa come:
    ```
    Apri sul telefono: http://192.168.1.10:8080  PIN 4821
@@ -115,8 +116,10 @@ cerca "driver CH340"). Puoi anche scrivere il nome della porta a mano.
 Un altro programma sta usando la porta USB: chiudi Candle (o scollegalo) e riavvia CNC Remote.
 
 **Il telefono non apre la pagina.**
-Controlla che telefono e PC siano sulla stessa rete Wi-Fi e che il firewall abbia il permesso
-sulle reti private (Impostazioni di Windows → Firewall → Consenti app).
+- Telefono e PC devono essere sulla **stessa rete Wi-Fi** (non la rete "ospiti").
+- La rete del PC deve essere **privata**: Impostazioni → Rete e Internet → Wi-Fi → proprietà → *Rete privata*.
+- Se all'avvio hai risposto *No* alla richiesta per il firewall, riavvia il programma e rispondi *Sì*.
+- Un antivirus con firewall proprio (Norton, Kaspersky…) può bloccarlo: consenti la porta 8080.
 
 **Windows rifiuta il driver delle porte virtuali.**
 Se qualcosa va storto il programma non si chiude più in silenzio: compare una finestra con l'errore

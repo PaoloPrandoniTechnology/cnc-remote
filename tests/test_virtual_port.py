@@ -1,4 +1,5 @@
 import os
+import subprocess
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -108,3 +109,14 @@ def test_pair_present_via_registry(monkeypatch):
     monkeypatch.setattr(vp, "_serialcomm_ports", lambda: {"COM20", "COM21"})
     assert vp.pair_present("COM20", "COM21")
     assert not vp.pair_present("COM20", "COM22")
+
+
+def test_firewall_rule_added_only_when_missing(monkeypatch):
+    added = []
+    monkeypatch.setattr(vp, "_run_elevated", lambda exe, args: (added.append(args), 0)[1])
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: SimpleNamespace(returncode=1))  # rule missing
+    vp.firewall_open(8080)
+    assert "name=CNC Remote 8080" in added[0] and "localport=8080" in added[0]
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: SimpleNamespace(returncode=0))  # rule exists
+    vp.firewall_open(8080)
+    assert len(added) == 1

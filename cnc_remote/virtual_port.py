@@ -75,6 +75,19 @@ def _run_elevated(exe: Path, args: list[str]) -> int:
         kernel32.CloseHandle(sei.hProcess)
 
 
+def firewall_open(port: int) -> None:
+    """Allow phones on private/domain networks to reach the web port (Windows blocks inbound by default)."""
+    import subprocess
+    name = f"CNC Remote {port}"
+    if subprocess.run(["netsh", "advfirewall", "firewall", "show", "rule", f"name={name}"],
+                      capture_output=True, creationflags=0x08000000).returncode == 0:  # NO_WINDOW
+        return
+    netsh = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "netsh.exe"
+    if _run_elevated(netsh, ["advfirewall", "firewall", "add", "rule", f"name={name}", "dir=in", "action=allow",
+                             "protocol=TCP", f"localport={port}", "profile=private,domain"]):
+        raise RuntimeError(f"Non sono riuscito ad aprire la porta {port} nel firewall di Windows.")
+
+
 def _setupc(*args: str) -> str:
     """Run com0com setupc elevated (its manifest requires admin anyway); return its output."""
     exe = _require_setupc()
