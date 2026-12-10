@@ -49,3 +49,16 @@ def test_open_failure(monkeypatch, capsys):
     monkeypatch.setattr(cli.sys, "platform", "win32")
     assert cli.main(["--port", "COM3"]) == 1
     assert "COM3" in capsys.readouterr().out
+
+
+def test_http_bind_failure(monkeypatch, capsys):
+    monkeypatch.setattr(cli.serial, "Serial", lambda *a, **k: SimpleNamespace(close=lambda: None))
+    monkeypatch.setattr(cli, "pair_present", lambda a, b: True)
+    monkeypatch.setattr(cli.sys, "platform", "win32")
+
+    async def bad_serve(*a):
+        raise OSError("in uso")
+    monkeypatch.setattr(cli, "serve", bad_serve)
+    monkeypatch.setattr(cli, "start_tray", lambda *a: None)
+    assert cli.main(["--port", "COM3", "--pin", "1234"]) == 1
+    assert "porta HTTP 8080 occupata o non disponibile: in uso" in capsys.readouterr().out

@@ -50,4 +50,4 @@ uv venv; uv pip install --python .venv -e ".[dev]"
 
 ## Licenza
 
-com0com è GPL-2.0: https://sourceforge.net/projects/com0com/ (il sorgente e la licenza vanno distribuiti insieme ai binari inclusi nell’exe).
+com0com è GPL-2.0: https://sourceforge.net/projects/com0com/ (il testo della GPL e un link al sorgente devono accompagnare ogni exe distribuito). `build.ps1` copia `SOURCE.txt` e i file di licenza presenti in `vendor/com0com` accanto a `dist\cnc-remote.exe`; senza file di licenza stampa un avviso.

@@ -1,3 +1,6 @@
 Upstream: https://sourceforge.net/projects/com0com/
 License: GPL-2.0
 Copy here the contents of com0com-2.2.2.0-x64-fre-signed.zip (setupc.exe, com0com.sys, com0com.inf, com0com.cat, cncport.inf, ... and its license file).
+
+GPL: any distributed exe must be accompanied by the GPL-2.0 license text and a link to the com0com source
+(https://sourceforge.net/projects/com0com/). build.ps1 copies this file and the license file(s) next to dist/cnc-remote.exe.

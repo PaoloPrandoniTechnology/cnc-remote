@@ -1,3 +1,4 @@
+from cnc_remote.jog import jog_allowed
 from cnc_remote.router import Router
 
 def test_ok_goes_to_sender_in_fifo_order():
@@ -58,3 +59,19 @@ def test_crlf_empty_is_one_line():
     r = Router()
     assert r.to_grbl("candle", b"\r\n") == b"\n"
     assert r.pending("candle") == 1
+
+
+def test_soft_reset_clears_state_and_cr():
+    r = Router()
+    r.from_grbl(b"<Idle|MPos:0,0,0>\n")
+    r.to_grbl("candle", b"G0\r")  # leaves the \r flag set
+    r.to_grbl("candle", b"\x18")
+    assert r.state == "" and not jog_allowed(r)
+    assert r.to_grbl("candle", b"\nG1\n") == b"\nG1\n"  # stale \r must not swallow this \n
+
+
+def test_banner_clears_state():
+    r = Router()
+    r.from_grbl(b"<Idle|MPos:0,0,0>\n")
+    r.from_grbl(b"Grbl 1.1h ['$' for help]\r\n")
+    assert r.state == ""

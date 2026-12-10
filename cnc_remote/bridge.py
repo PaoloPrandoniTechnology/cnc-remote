@@ -53,7 +53,10 @@ class Bridge:
                 time.sleep(self.RETRY)
                 continue
             if data:
-                loop.call_soon_threadsafe(handler, data)
+                try:
+                    loop.call_soon_threadsafe(handler, data)
+                except RuntimeError:  # loop closed at shutdown
+                    return
 
     async def _poll(self):
         while True:

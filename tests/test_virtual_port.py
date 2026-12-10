@@ -100,3 +100,10 @@ def test_open_pty_roundtrip(tmp_path):
     assert master.read(6) == b"again\n"
     os.close(fd)
     os.close(slave)
+
+
+def test_pair_present_via_registry(monkeypatch):
+    monkeypatch.setattr(vp, "comports", lambda: [])
+    monkeypatch.setattr(vp, "_serialcomm_ports", lambda: {"COM20", "COM21"})
+    assert vp.pair_present("COM20", "COM21")
+    assert not vp.pair_present("COM20", "COM22")

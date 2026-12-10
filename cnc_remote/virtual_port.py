@@ -16,8 +16,18 @@ def vendor_dir() -> Path:
     return Path(__file__).resolve().parent.parent / "vendor" / "com0com"
 
 
+def _serialcomm_ports() -> set[str]:
+    """com0com ports may be missing from comports(); SERIALCOMM lists them."""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DEVICEMAP\SERIALCOMM") as k:
+            return {str(winreg.EnumValue(k, i)[1]) for i in range(winreg.QueryInfoKey(k)[1])}
+    except (ImportError, OSError):
+        return set()
+
+
 def pair_present(a: str, b: str) -> bool:
-    return {a, b} <= {p.device for p in comports()}
+    return {a, b} <= {p.device for p in comports()} | _serialcomm_ports()
 
 
 def _require_setupc() -> Path:

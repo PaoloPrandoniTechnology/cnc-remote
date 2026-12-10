@@ -109,6 +109,9 @@ def main(argv=None) -> int:
     router = Router()
     try:
         asyncio.run(run(Bridge(grbl, candle_side, router), router, pin, a.http, info))
+    except OSError as e:  # HTTP bind failed
+        print(f"porta HTTP {a.http} occupata o non disponibile: {e}")
+        return 1
     except (KeyboardInterrupt, asyncio.CancelledError):  # Ctrl+C or tray "Esci"
         pass
     finally:

@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 import secrets
 from pathlib import Path
 
@@ -7,6 +8,7 @@ from aiohttp import WSMsgType, web
 
 from cnc_remote.jog import REALTIME, build_jog, jog_allowed
 
+log = logging.getLogger(__name__)
 INDEX = Path(__file__).parent / "static" / "index.html"
 
 
@@ -31,14 +33,26 @@ def handle(bridge, router, msg: str) -> dict | None:
         return {"error": f"bad message: {e}"}
 
 
+MAX_FAILS = 20
+
+
 def make_app(bridge, router, pin: str) -> web.Application:
+    fails = 0
+
     async def index(_):
         return web.FileResponse(INDEX)
 
     async def ws_handler(req):
-        if not secrets.compare_digest(req.query.get("pin", "").encode(), pin.encode()):
+        nonlocal fails
+        if fails >= MAX_FAILS:
             raise web.HTTPForbidden()
-        ws = web.WebSocketResponse()
+        if not secrets.compare_digest(req.query.get("pin", "").encode(), pin.encode()):
+            fails += 1
+            if fails == MAX_FAILS:
+                log.warning("troppi PIN errati: /ws bloccato fino al riavvio")
+            await asyncio.sleep(1)
+            raise web.HTTPForbidden()
+        ws = web.WebSocketResponse(heartbeat=2)
         await ws.prepare(req)
         q = asyncio.Queue()
         push = q.put_nowait  # runs on the loop thread, never blocks

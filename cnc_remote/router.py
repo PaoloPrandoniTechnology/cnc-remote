@@ -11,6 +11,12 @@ class Router:
         self._cr = dict.fromkeys(SOURCES, False)  # last byte was \r: swallow following \n
         self._gbuf = bytearray()
 
+    def _reset_inputs(self) -> None:
+        self.state = ""
+        for s in SOURCES:
+            self._buf[s].clear()
+            self._cr[s] = False
+
     def to_grbl(self, source: str, data: bytes) -> bytes:
         out = bytearray()
         buf = self._buf[source]
@@ -19,8 +25,7 @@ class Router:
                 out.append(b)
                 if b == 0x18:
                     self._q.clear()
-                    for s in SOURCES:
-                        self._buf[s].clear()
+                    self._reset_inputs()
                 continue
             if b == 10 and self._cr[source]:
                 self._cr[source] = False
@@ -48,6 +53,7 @@ class Router:
                 dest = "all"
                 if line.startswith(b"Grbl "):
                     self._q.clear()
+                    self._reset_inputs()
                 elif line.startswith(b"<"):
                     self.state = line[1:].split(b"|")[0].split(b">")[0].decode(errors="replace")
             res.append((dest, line + b"\r\n"))

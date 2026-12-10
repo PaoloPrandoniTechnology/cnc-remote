@@ -110,3 +110,14 @@ async def test_grbl_lines_forwarded(env):
     b.listeners[0](b"ok\r\n")
     assert await ws.receive_json() == {"status": "<Idle|MPos:1,2,3>"}
     assert await ws.receive_json() == {"line": "ok"}
+
+
+async def test_pin_lockout(env, monkeypatch):
+    async def instant(_):
+        pass
+    monkeypatch.setattr("cnc_remote.web.asyncio.sleep", instant)
+    _, _, c = await env()
+    for _ in range(20):
+        assert (await c.get("/ws?pin=0000")).status == 403
+    async with c.session.get(c.make_url("/ws?pin=1234")) as r:  # right PIN, but locked
+        assert r.status == 403
