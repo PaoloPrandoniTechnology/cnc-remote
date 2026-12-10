@@ -20,10 +20,15 @@ def pair_present(a: str, b: str) -> bool:
     return {a, b} <= {p.device for p in comports()}
 
 
-def _setupc(*args: str) -> None:
+def _require_setupc() -> Path:
     exe = vendor_dir() / "setupc.exe"
-    if not exe.exists():
-        raise FileNotFoundError(f"{exe} missing: copy the com0com files into vendor/com0com")
+    if not exe.exists():  # checked before any UAC prompt
+        raise FileNotFoundError(f"{exe} mancante: driver com0com non incluso in questa build (copia i file in vendor/com0com)")
+    return exe
+
+
+def _setupc(*args: str) -> None:
+    exe = _require_setupc()
     r = subprocess.run([str(exe), *args], cwd=vendor_dir(), capture_output=True, text=True)
     if r.returncode:
         raise RuntimeError(f"setupc {' '.join(args)} failed ({r.returncode}): {r.stdout}{r.stderr}")
@@ -42,6 +47,7 @@ def _is_admin() -> bool:
 
 
 def install_pair(a: str, b: str) -> None:
+    _require_setupc()
     if _is_admin():
         # EmuOverrun: writes to the Candle side while Candle is closed are dropped, not blocked
         _setupc("--silent", "install", f"PortName={a},EmuOverrun=yes", f"PortName={b},EmuOverrun=yes")
@@ -55,6 +61,7 @@ def install_pair(a: str, b: str) -> None:
 
 
 def uninstall_pair() -> None:
+    _require_setupc()
     if _is_admin():
         _setupc("--silent", "uninstall")
     else:

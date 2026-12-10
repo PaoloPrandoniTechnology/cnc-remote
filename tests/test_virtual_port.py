@@ -46,7 +46,9 @@ def test_install_failure_and_missing(monkeypatch, tmp_path):
         vp.install_pair("COM20", "COM21")
 
 
-def test_install_not_admin_relaunches(monkeypatch):
+def test_install_not_admin_relaunches(monkeypatch, tmp_path):
+    (tmp_path / "setupc.exe").touch()
+    monkeypatch.setattr(vp, "vendor_dir", lambda: tmp_path)
     seen = []
     _fake_ctypes(monkeypatch, False, lambda *a: (seen.append(a), 42)[1])
     monkeypatch.setattr(vp, "pair_present", lambda a, b: True)
@@ -57,14 +59,27 @@ def test_install_not_admin_relaunches(monkeypatch):
     assert params == f'-m cnc_remote --install-driver COM20,COM21'
 
 
-def test_uninstall_not_admin_relaunches(monkeypatch):
+def test_uninstall_not_admin_relaunches(monkeypatch, tmp_path):
+    (tmp_path / "setupc.exe").touch()
+    monkeypatch.setattr(vp, "vendor_dir", lambda: tmp_path)
     seen = []
     _fake_ctypes(monkeypatch, False, lambda *a: (seen.append(a), 42)[1])
     vp.uninstall_pair()
     assert seen[0][3] == "-m cnc_remote --uninstall-driver"
 
 
-def test_relaunch_timeout(monkeypatch):
+def test_not_admin_missing_setupc_no_uac(monkeypatch, tmp_path):
+    monkeypatch.setattr(vp, "vendor_dir", lambda: tmp_path)
+    _fake_ctypes(monkeypatch, False, lambda *a: pytest.fail("UAC must not be prompted"))
+    with pytest.raises(FileNotFoundError):
+        vp.install_pair("COM20", "COM21")
+    with pytest.raises(FileNotFoundError):
+        vp.uninstall_pair()
+
+
+def test_relaunch_timeout(monkeypatch, tmp_path):
+    (tmp_path / "setupc.exe").touch()
+    monkeypatch.setattr(vp, "vendor_dir", lambda: tmp_path)
     _fake_ctypes(monkeypatch, False, lambda *a: 42)
     monkeypatch.setattr(vp, "pair_present", lambda a, b: False)
     monkeypatch.setattr(vp, "RELAUNCH_TIMEOUT", 0.05)

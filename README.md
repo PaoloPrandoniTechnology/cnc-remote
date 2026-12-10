@@ -5,17 +5,17 @@ Proxy tra Candle e una CNC GRBL: Candle continua a funzionare come sempre (trami
 ## Avvio rapido (Windows)
 
 1. `cnc-remote.exe --port COM3` (la porta della CNC).
-2. Apri sul telefono l'URL stampato dal programma e inserisci il PIN mostrato.
+2. Apri sul telefono l’URL stampato dal programma e inserisci il PIN mostrato.
 3. In Candle seleziona la porta `COM20`.
 
-Al primo avvio compare una sola richiesta UAC per installare la coppia di porte virtuali (COM20/COM21); dai avvii successivi non viene piu' richiesta.
+Al primo avvio compare una sola richiesta UAC per installare la coppia di porte virtuali (COM20/COM21); dagli avvii successivi non viene più richiesta.
 
 ## Opzioni
 
 | Opzione | Default | Descrizione |
 |---|---|---|
 | `--port` | - | porta seriale della CNC (senza, elenca le porte ed esce con codice 2) |
-| `--baud` | 115200 | velocita' seriale |
+| `--baud` | 115200 | velocità seriale |
 | `--http` | 8080 | porta HTTP della pagina web |
 | `--pin` | casuale | PIN a 4 cifre |
 | `--virtual` | COM20,COM21 | coppia com0com: lato Candle, lato daemon |
@@ -29,9 +29,9 @@ Al primo avvio compare una sola richiesta UAC per installare la coppia di porte 
 
 ## Sicurezza
 
-- Il jog dal telefono funziona solo quando GRBL e' in stato Idle.
+- Il jog dal telefono funziona solo quando GRBL è in stato Idle.
 - Se il telefono si disconnette viene inviato subito il jog-cancel.
-- Solo rete locale (LAN): non esporre la porta HTTP su Internet. Il PIN e' l'unica protezione.
+- Solo rete locale (LAN): non esporre la porta HTTP su Internet. Il PIN è l’unica protezione.
 
 ## Build
 
@@ -40,10 +40,10 @@ Servono i file firmati di com0com in `vendor/com0com/` (vedi `vendor/com0com/SOU
 ```
 uv venv; uv pip install --python .venv -e ".[dev]"
 .\build.ps1            # Windows -> dist\cnc-remote.exe
-.\build.ps1 -NoDriver  # senza com0com: l'exe non puo' installare il driver
+.\build.ps1 -NoDriver  # senza com0com: l’exe non può installare il driver
 ./build.sh             # Linux
 ```
 
 ## Licenza
 
-com0com e' GPL-2.0: https://sourceforge.net/projects/com0com/ (il sorgente e la licenza vanno distribuiti insieme ai binari inclusi nell'exe).
+com0com è GPL-2.0: https://sourceforge.net/projects/com0com/ (il sorgente e la licenza vanno distribuiti insieme ai binari inclusi nell’exe).
