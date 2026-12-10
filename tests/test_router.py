@@ -48,3 +48,13 @@ def test_reset_clears_partial_input_and_state_from_hold():
     assert r.to_grbl("phone", b"1\n") == b"1\n"
     r.from_grbl(b"<Hold:0|MPos:0,0,0>\r\n")
     assert r.state == "Hold:0"
+
+def test_empty_line_is_forwarded_and_queued():
+    r = Router()
+    assert r.to_grbl("candle", b"\n") == b"\n"
+    assert r.pending("candle") == 1
+
+def test_crlf_empty_is_one_line():
+    r = Router()
+    assert r.to_grbl("candle", b"\r\n") == b"\n"
+    assert r.pending("candle") == 1
