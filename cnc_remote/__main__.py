@@ -68,8 +68,22 @@ async def run(bridge, router, pin, http, info):
             icon.stop()
 
 
+def check_args(argv) -> str | None:
+    try:
+        parse_args(argv)
+    except SystemExit:
+        return "Valori non validi: PIN di 4 cifre, porte virtuali tipo COM20,COM21, numeri per baud e porta web."
+    return None
+
+
 def main(argv=None) -> int:
-    a = parse_args(sys.argv[1:] if argv is None else argv)
+    argv = sys.argv[1:] if argv is None else argv
+    if not argv:  # double-click: ask settings in a window
+        from .settings_ui import ask
+        argv = ask(check_args)
+        if argv is None:
+            return 0
+    a = parse_args(argv)
     if a.install_driver:
         install_pair(*a.install_driver.split(","))
         return 0

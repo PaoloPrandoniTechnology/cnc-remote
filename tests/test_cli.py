@@ -23,9 +23,23 @@ def test_invalid(argv, monkeypatch):
 def test_list_ports(monkeypatch, capsys):
     ports = [SimpleNamespace(device=d, description="x") for d in ("COM3", "COM20", "COM21")]
     monkeypatch.setattr(cli, "comports", lambda: ports)
-    assert cli.main([]) == 2
+    assert cli.main(["--baud", "115200"]) == 2
     out = capsys.readouterr().out
     assert "COM3" in out and "COM20" not in out
+
+
+def test_no_args_opens_settings(monkeypatch, capsys):
+    from cnc_remote import settings_ui
+    monkeypatch.setattr(settings_ui, "ask", lambda check: None)
+    assert cli.main([]) == 0  # cancelled
+    monkeypatch.setattr(cli, "comports", lambda: [])
+    monkeypatch.setattr(settings_ui, "ask", lambda check: ["--http", "9000"])
+    assert cli.main([]) == 2  # window argv is used (no --port -> listing)
+
+
+def test_check_args():
+    assert cli.check_args(["--port", "COM3", "--pin", "1234"]) is None
+    assert cli.check_args(["--pin", "12"])
 
 
 def test_install_driver(monkeypatch):
