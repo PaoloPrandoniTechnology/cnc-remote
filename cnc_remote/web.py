@@ -49,7 +49,7 @@ def make_app(bridge, router, pin: str) -> web.Application:
                 line = (await q.get()).decode("latin-1").strip("\r\n")
                 try:
                     await ws.send_json({"status" if line.startswith("<") else "line": line})
-                except ConnectionError:  # socket closed under us
+                except Exception:  # socket closed under us
                     return
 
         task = asyncio.create_task(pump())

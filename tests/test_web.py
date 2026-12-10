@@ -59,6 +59,7 @@ async def test_rt_hold_always_sent(env):
     b, r, c = await env()
     r.from_grbl(b"<Run|MPos:0,0,0>\r\n")
     ws = await c.ws_connect("/ws?pin=1234")
+    await wait_listener(b)
     await ws.send_json({"rt": "hold"})
     await asyncio.sleep(0.05)
     assert b.sent == [b"!"]
@@ -69,6 +70,7 @@ async def wait_listener(b):
         if b.listeners:
             return
         await asyncio.sleep(0.01)
+    assert b.listeners, "listener never registered"
 
 
 async def test_disconnect_with_idle_state_still_cancels(env):
@@ -85,6 +87,7 @@ async def test_disconnect_during_jog_sends_cancel(env):
     b, r, c = await env()
     r.from_grbl(b"<Jog|MPos:0,0,0>\r\n")
     ws = await c.ws_connect("/ws?pin=1234")
+    await wait_listener(b)
     await ws.close()
     await asyncio.sleep(0.05)
     assert b.sent == [b"\x85"] and b.listeners == []
@@ -102,7 +105,7 @@ async def test_bad_input_returns_error_and_keeps_socket(env):
 async def test_grbl_lines_forwarded(env):
     b, r, c = await env()
     ws = await c.ws_connect("/ws?pin=1234")
-    await asyncio.sleep(0.05)
+    await wait_listener(b)
     b.listeners[0](b"<Idle|MPos:1,2,3>\r\n")
     b.listeners[0](b"ok\r\n")
     assert await ws.receive_json() == {"status": "<Idle|MPos:1,2,3>"}
