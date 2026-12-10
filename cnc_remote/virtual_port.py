@@ -71,12 +71,3 @@ def open_pty(link: str):
     os.symlink(os.ttyname(slave), link)
     return open(master, "r+b", buffering=0), slave
 
-
-if __name__ == "__main__":
-    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
-    if cmd == "install":
-        install_pair("COM20", "COM21")
-    elif cmd == "uninstall":
-        uninstall_pair()
-    else:
-        sys.exit("usage: python -m cnc_remote.virtual_port install|uninstall")

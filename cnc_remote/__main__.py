@@ -1,0 +1,108 @@
+import argparse
+import asyncio
+import re
+import secrets
+import socket
+import sys
+
+import serial
+from aiohttp import web
+from serial.tools.list_ports import comports
+
+from .bridge import Bridge
+from .router import Router
+from .virtual_port import install_pair, open_pty, pair_present, uninstall_pair
+from .web import make_app
+
+
+def parse_args(argv):
+    p = argparse.ArgumentParser(prog="cnc_remote", description="Proxy Candle <-> GRBL con jog da telefono")
+    p.add_argument("--port", help="porta seriale della CNC (es. COM3)")
+    p.add_argument("--baud", type=int, default=115200)
+    p.add_argument("--http", type=int, default=8080)
+    p.add_argument("--pin", help="PIN a 4 cifre (default: casuale)")
+    p.add_argument("--virtual", default="COM20,COM21", help="coppia com0com: lato Candle,lato daemon")
+    p.add_argument("--link", default="/tmp/cnc-remote", help="Linux: symlink del pty per Candle")
+    p.add_argument("--install-driver", metavar="A,B")
+    p.add_argument("--uninstall-driver", action="store_true")
+    a = p.parse_args(argv)
+    if a.pin is not None and not re.fullmatch(r"\d{4}", a.pin):
+        p.error("--pin deve essere di 4 cifre")
+    for opt in ("virtual", "install_driver"):
+        names = (getattr(a, opt) or "").split(",")
+        # these names reach an elevated setupc: strict whitelist
+        if sys.platform == "win32" and getattr(a, opt) and (
+                len(names) != 2 or names[0] == names[1] or not all(re.fullmatch(r"COM\d+", n) for n in names)):
+            p.error(f"--{opt.replace('_', '-')}: servono due nomi COMn diversi, es. COM20,COM21")
+    return a
+
+
+def lan_ip() -> str:
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("10.255.255.255", 1))  # UDP connect sends nothing
+            return s.getsockname()[0]
+    except OSError:
+        return "127.0.0.1"
+
+
+async def serve(bridge, router, pin, http):
+    runner = web.AppRunner(make_app(bridge, router, pin))
+    await runner.setup()
+    try:
+        await web.TCPSite(runner, "0.0.0.0", http).start()
+        await bridge.run()
+    finally:
+        await runner.cleanup()
+
+
+def main(argv=None) -> int:
+    a = parse_args(sys.argv[1:] if argv is None else argv)
+    if a.install_driver:
+        install_pair(*a.install_driver.split(","))
+        return 0
+    if a.uninstall_driver:
+        uninstall_pair()
+        return 0
+    if not a.port:
+        virt = set(a.virtual.split(","))
+        print("Porte seriali disponibili (usa --port <porta>):")
+        for p in comports():
+            if p.device not in virt:
+                print(f"  {p.device}  {p.description}")
+        return 2
+    opened = []
+    try:
+        if sys.platform == "win32":
+            cand, daemon = a.virtual.split(",")
+            if not pair_present(cand, daemon):
+                install_pair(cand, daemon)
+            candle_side = serial.Serial(daemon, a.baud, timeout=0.05, write_timeout=0.5)
+            where = cand
+        else:
+            candle_side, slave = open_pty(a.link)  # slave stays referenced for the process lifetime
+            where = a.link
+        opened.append(candle_side)
+        grbl = serial.Serial(a.port, a.baud, timeout=0.05, write_timeout=0.5)
+        opened.append(grbl)
+    except (serial.SerialException, OSError, RuntimeError) as e:
+        print(f"Errore: impossibile aprire la porta: {e}. Controlla {a.port} e la coppia virtuale {a.virtual}.")
+        for f in opened:
+            f.close()
+        return 1
+    pin = a.pin or f"{secrets.randbelow(10000):04d}"
+    print(f"Apri sul telefono: http://{lan_ip()}:{a.http}  PIN {pin}")
+    print(f"In Candle usa la porta: {where}")
+    router = Router()
+    try:
+        asyncio.run(serve(Bridge(grbl, candle_side, router), router, pin, a.http))
+    except KeyboardInterrupt:
+        pass
+    finally:
+        for f in opened:
+            f.close()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
