@@ -75,17 +75,45 @@ def _run_elevated(exe: Path, args: list[str]) -> int:
         kernel32.CloseHandle(sei.hProcess)
 
 
-def firewall_open(port: int) -> None:
-    """Allow phones on private/domain networks to reach the web port (Windows blocks inbound by default)."""
+def _firewall_ok(name: str, exe: str | None) -> bool:
+    """True if our allow rule exists and no inbound Block rule targets the exe (both readable without admin)."""
     import subprocess
-    name = f"CNC Remote {port}"
     if subprocess.run(["netsh", "advfirewall", "firewall", "show", "rule", f"name={name}"],
-                      capture_output=True, creationflags=0x08000000).returncode == 0:  # NO_WINDOW
+                      capture_output=True, creationflags=0x08000000).returncode:  # NO_WINDOW
+        return False
+    if not exe:
+        return True
+    # a "Cancel" on Windows' firewall popup leaves Block rules on the exe, and Block beats any Allow
+    ps = (f"@(Get-NetFirewallApplicationFilter -Program '{exe}' -EA SilentlyContinue | Get-NetFirewallRule | "
+          "? {$_.Action -eq 'Block' -and $_.Direction -eq 'Inbound' -and $_.Enabled -eq 'True'}).Count")
+    r = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True,
+                       creationflags=0x08000000)
+    return r.stdout.strip() == "0"
+
+
+def firewall_open(port: int) -> None:
+    """Let other devices reach the web port on any network type; clear Block rules on our exe. One UAC prompt."""
+    name = f"CNC Remote web {port}"
+    exe = sys.executable if getattr(sys, "frozen", False) else None  # never open python.exe itself
+    if _firewall_ok(name, exe):
         return
-    netsh = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "netsh.exe"
-    if _run_elevated(netsh, ["advfirewall", "firewall", "add", "rule", f"name={name}", "dir=in", "action=allow",
-                             "protocol=TCP", f"localport={port}", "profile=private,domain"]):
-        raise RuntimeError(f"Non sono riuscito ad aprire la porta {port} nel firewall di Windows.")
+    fw = "netsh advfirewall firewall"
+    lines = ["@echo off",
+             f'{fw} delete rule name="CNC Remote {port}" >nul',  # old private-only rule
+             f'{fw} delete rule name="{name}" >nul']
+    if exe:
+        lines += [f'{fw} delete rule name=all dir=in program="{exe}" >nul',
+                  f'{fw} add rule name="{name}" dir=in action=allow program="{exe}" profile=any >nul']
+    lines += [f'{fw} add rule name="{name}" dir=in action=allow protocol=TCP localport={port} profile=any',
+              "exit /b %errorlevel%"]
+    script = Path(tempfile.gettempdir()) / f"cnc-remote-firewall-{os.getpid()}.cmd"
+    script.write_text("\n".join(lines) + "\n", encoding="mbcs" if os.name == "nt" else "utf-8")
+    try:
+        cmd = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "cmd.exe"
+        if _run_elevated(cmd, ["/c", str(script)]):
+            raise RuntimeError(f"Non sono riuscito ad aprire la porta {port} nel firewall di Windows.")
+    finally:
+        script.unlink(missing_ok=True)
 
 
 def _setupc(*args: str) -> str:

@@ -62,7 +62,8 @@ così Candle non perde mai il conto durante una lavorazione.
    - *"Consentire a questa app di apportare modifiche?"* → **Sì**. Serve per creare le porte virtuali
      (usa il driver gratuito [com0com](https://sourceforge.net/projects/com0com/), già incluso).
    - Una seconda richiesta di amministratore per **aprire la porta web nel firewall** → **Sì**.
-     Serve perché il telefono possa collegarsi (vale per le reti private, come quella di casa).
+     Serve perché il telefono possa collegarsi: apre la porta 8080 su qualsiasi rete e toglie eventuali
+     blocchi del firewall su `cnc-remote.exe`.
 5. Nella finestra nera (la console) compare qualcosa come:
    ```
    Apri sul telefono: http://192.168.1.10:8080  PIN 4821
@@ -123,7 +124,10 @@ Un altro programma sta usando la porta USB: chiudi Candle (o scollegalo) e riavv
 **Il telefono non apre la pagina.**
 - Funziona solo in casa/laboratorio: da un'altra rete (fuori casa, dati mobili) non si può raggiungere.
 - Telefono e PC devono essere sulla **stessa rete Wi-Fi** (non la rete "ospiti").
-- La rete del PC deve essere **privata**: Impostazioni → Rete e Internet → Wi-Fi → proprietà → *Rete privata*.
+- Nella finestra nera, sotto l'indirizzo, possono comparire **altri indirizzi** del PC: prova anche quelli
+  (succede se il PC ha VPN, VirtualBox o più schede di rete).
+- Se anche un altro PC della stessa rete non apre la pagina e il firewall è a posto, il router potrebbe
+  isolare i dispositivi tra loro ("isolamento client" / "AP isolation", spesso attivo sulle reti ospiti).
 - Se all'avvio hai risposto *No* alla richiesta per il firewall, riavvia il programma e rispondi *Sì*.
 - Un antivirus con firewall proprio (Norton, Kaspersky…) può bloccarlo: consenti la porta 8080.
 

@@ -50,6 +50,15 @@ def lan_ip() -> str:
         return "127.0.0.1"
 
 
+def all_ips() -> list[str]:
+    """Every IPv4 of this PC: the guessed one can be a VPN/VirtualBox adapter."""
+    try:
+        ips = {i[4][0] for i in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)}
+    except OSError:
+        return []
+    return sorted(ip for ip in ips if not ip.startswith(("127.", "169.254.")))
+
+
 async def serve(bridge, router, pin, http):
     runner = web.AppRunner(make_app(bridge, router, pin))
     await runner.setup()
@@ -143,6 +152,9 @@ def _main(argv=None) -> int:
     pin = a.pin or f"{secrets.randbelow(10000):04d}"
     info = f"http://{lan_ip()}:{a.http}  PIN {pin}"
     print(f"Apri sul telefono: {info}")
+    others = [ip for ip in all_ips() if ip != info.split("/")[2].split(":")[0]]
+    if others:
+        print("Se non si apre, prova: " + "  ".join(f"http://{ip}:{a.http}" for ip in others))
     print(f"In Candle usa la porta: {where}")
     if sys.platform == "win32":
         try:
