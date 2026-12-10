@@ -245,3 +245,25 @@ def test_jog_allowed_only_idle_and_candle_queue_empty():
 - [ ] **Step 3:** Verifica su Windows pulito (com0com disinstallato): `dist\cnc-remote.exe --port COM3` → UAC una volta → Candle si connette a `COM20`, jog dal telefono funziona; secondo avvio senza UAC.
 - [ ] **Step 4:** `README.md`: uso, primo avvio UAC, `--uninstall-driver`, licenza GPL com0com.
 - [ ] **Step 5:** Commit `build: eseguibile unico`.
+
+### Task 8: Icona nella system tray (richiesta utente 2026-12-10)
+
+Mentre il demone è attivo compare un'icona nella system tray; dal suo menu si può chiudere l'applicazione.
+
+**Files:**
+- Create: `cnc_remote/tray.py`
+- Modify: `cnc_remote/__main__.py`, `pyproject.toml`, `build.ps1`, `build.sh`, `README.md`
+- Test: `tests/test_tray.py`
+
+**Interfaces:**
+- Consumes: `main()` in `__main__.py` (asyncio.run di web + bridge).
+- Produces:
+  - `make_icon_image() -> PIL.Image.Image` — 64×64 disegnata a runtime con Pillow (nessun file di asset).
+  - `start_tray(title: str, info: str, on_quit: Callable[[], None]) -> object | None` — crea `pystray.Icon("cnc-remote", make_icon_image(), title, menu)`; menu: voce disabilitata con `info` (es. `http://192.168.1.10:8080  PIN 1234`), voce `Apri pagina` (apre l'URL con `webbrowser.open`), separatore, `Esci` → `on_quit()` poi `icon.stop()`. Avvia `icon.run` in un thread daemon. Se pystray/Pillow non sono importabili o il backend fallisce (es. Linux senza sessione grafica) logga un warning e ritorna `None`: il demone continua senza icona.
+  - In `main`: `on_quit` = `loop.call_soon_threadsafe(main_task.cancel)`; uscita dall'icona → stesso percorso pulito di Ctrl+C (porte chiuse, return 0); alla chiusura per altre cause, `icon.stop()`.
+
+- [ ] **Step 1: Test** — `test_make_icon_image_size` (64×64, modo RGBA); `test_start_tray_returns_none_when_pystray_missing` (monkeypatch import → `None`, nessuna eccezione); `test_quit_menu_calls_on_quit` (pystray.Icon finto: invocare la voce `Esci` chiama `on_quit` e `stop`); `test_main_quits_cleanly_via_tray` (con bridge/web/serial finti: `on_quit` cancella il task e `main` ritorna 0).
+- [ ] **Step 2:** `pytest tests/test_tray.py -v` → FAIL.
+- [ ] **Step 3:** Implementa; aggiungi `pystray>=0.19`, `Pillow>=10` alle dipendenze runtime; in `build.ps1`/`build.sh` aggiungi `--hidden-import pystray._win32` (Windows) / `pystray._xorg` e `pystray._appindicator` (Linux).
+- [ ] **Step 4:** `pytest -v` → PASS; ricostruisci l'exe e verifica che parta (`--help`).
+- [ ] **Step 5:** README: sezione icona tray. Commit `feat: icona system tray`.
