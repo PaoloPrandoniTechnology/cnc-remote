@@ -27,10 +27,9 @@ class Router:
                 continue
             self._cr[source] = b == 13
             if b in (10, 13):
-                if buf:
-                    out += buf + b"\n"
-                    self._q.append(source)
-                    buf.clear()
+                out += buf + b"\n"  # empty lines too: GRBL answers them with ok
+                self._q.append(source)
+                buf.clear()
             else:
                 buf.append(b)
         return bytes(out)
