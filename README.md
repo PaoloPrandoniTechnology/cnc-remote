@@ -62,8 +62,14 @@ così Candle non perde mai il conto durante una lavorazione.
    - *"Consentire a questa app di apportare modifiche?"* → **Sì**. Serve per creare le porte virtuali
      (usa il driver gratuito [com0com](https://sourceforge.net/projects/com0com/), già incluso).
    - Una seconda richiesta di amministratore per **aprire la porta web nel firewall** → **Sì**.
-     Serve perché il telefono possa collegarsi: apre la porta 8080 su qualsiasi rete e toglie eventuali
-     blocchi del firewall su `cnc-remote.exe`.
+     Serve perché il telefono possa collegarsi. A ogni avvio il programma controlla il firewall di Windows
+     e, se serve, con questa sola richiesta:
+     - apre la porta 8080 su qualsiasi rete (privata o pubblica);
+     - toglie i blocchi su `cnc-remote.exe` (anche quelli creati premendo *Annulla* sull'avviso del firewall);
+     - toglie le regole che bloccano la porta 8080;
+     - disattiva l'opzione *"Blocca tutte le connessioni in ingresso"* se è attiva.
+
+     Se trova il firewall di un antivirus (Norton, Kaspersky…), che non può modificare, te lo dice in una finestra.
 5. Nella finestra nera (la console) compare qualcosa come:
    ```
    Apri sul telefono: http://192.168.1.10:8080  PIN 4821

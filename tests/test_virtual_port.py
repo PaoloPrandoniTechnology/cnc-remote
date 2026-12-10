@@ -111,27 +111,45 @@ def test_pair_present_via_registry(monkeypatch):
     assert not vp.pair_present("COM20", "COM22")
 
 
-def test_firewall_rule_added_only_when_missing(monkeypatch):
+EXE = r"C:\app\cnc-remote.exe"
+OK = {"rule": True, "exe_blocks": 0, "port_blocks": 0, "shield": 0, "other_firewall": 0}
+
+
+def _fw(monkeypatch, **status):
     scripts = []
     monkeypatch.setattr(vp, "_run_elevated", lambda exe, args: (scripts.append(Path(args[1]).read_text()), 0)[1])
     monkeypatch.setattr(vp.sys, "frozen", True, raising=False)
-    monkeypatch.setattr(vp.sys, "executable", r"C:\app\cnc-remote.exe")
-    monkeypatch.setattr(vp, "_firewall_ok", lambda name, exe: False)
+    monkeypatch.setattr(vp.sys, "executable", EXE)
+    monkeypatch.setattr(vp, "firewall_status", lambda name, exe, port: dict(OK, **status))
+    return scripts
+
+
+def test_firewall_all_good_no_uac(monkeypatch):
+    scripts = _fw(monkeypatch)
+    assert vp.firewall_open(8080) is None and scripts == []
+
+
+def test_firewall_missing_rule_added_for_any_network(monkeypatch):
+    scripts = _fw(monkeypatch, rule=False)
     vp.firewall_open(8080)
     s = scripts[0]
-    assert r'delete rule name=all dir=in program="C:\app\cnc-remote.exe"' in s  # clears Block rules
-    assert "localport=8080 profile=any" in s and r'program="C:\app\cnc-remote.exe" profile=any' in s
-    monkeypatch.setattr(vp, "_firewall_ok", lambda name, exe: True)
+    assert f'delete rule name=all dir=in program="{EXE}"' in s  # clears Block rules on the exe
+    assert "localport=8080 profile=any" in s and f'program="{EXE}" profile=any' in s
+    assert "localport=8080 >nul" not in s and "firewallpolicy" not in s  # nothing else touched
+
+
+def test_firewall_clears_port_blocks_and_block_all(monkeypatch):
+    scripts = _fw(monkeypatch, port_blocks=1, shield=2)
     vp.firewall_open(8080)
-    assert len(scripts) == 1
+    assert "delete rule name=all dir=in protocol=tcp localport=8080" in scripts[0]
+    assert "firewallpolicy blockinbound,allowoutbound" in scripts[0]
 
 
-def test_firewall_ok_checks_rule_and_blocks(monkeypatch):
-    out = {"netsh": 0, "ps": "0"}
-    monkeypatch.setattr(subprocess, "run", lambda args, **k: SimpleNamespace(
-        returncode=out["netsh"], stdout=out["ps"]))
-    assert vp._firewall_ok("CNC Remote web 8080", r"C:\app\cnc-remote.exe")
-    out["ps"] = "2"  # Block rules on the exe
-    assert not vp._firewall_ok("CNC Remote web 8080", r"C:\app\cnc-remote.exe")
-    out["netsh"] = 1  # rule missing
-    assert not vp._firewall_ok("CNC Remote web 8080", None)
+def test_firewall_third_party_warning(monkeypatch):
+    _fw(monkeypatch, other_firewall=1)
+    assert "TCP 8080" in vp.firewall_open(8080)
+
+
+def test_firewall_status_parses(monkeypatch):
+    monkeypatch.setattr(subprocess, "run", lambda args, **k: SimpleNamespace(returncode=0, stdout="2 0 1 0\n"))
+    assert vp.firewall_status("n", EXE, 8080) == dict(OK, exe_blocks=2, shield=1)

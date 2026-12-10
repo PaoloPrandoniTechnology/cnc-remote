@@ -158,10 +158,12 @@ def _main(argv=None) -> int:
     print(f"In Candle usa la porta: {where}")
     if sys.platform == "win32":
         try:
-            firewall_open(a.http)
+            warning = firewall_open(a.http)
         except RuntimeError as e:  # not fatal: the PC itself can still use the page
-            show_error(f"{e}\n\nIl telefono non riuscirà a collegarsi finché la porta {a.http} "
-                       "non è consentita nel firewall (reti private).")
+            warning = (f"{e}\n\nIl telefono non riuscirà a collegarsi finché la porta {a.http} "
+                       "non è consentita nel firewall.")
+        if warning:
+            show_error(warning)
     router = Router()
     try:
         asyncio.run(run(Bridge(grbl, candle_side, router), router, pin, a.http, info))

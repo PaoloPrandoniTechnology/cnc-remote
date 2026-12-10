@@ -75,33 +75,50 @@ def _run_elevated(exe: Path, args: list[str]) -> int:
         kernel32.CloseHandle(sei.hProcess)
 
 
-def _firewall_ok(name: str, exe: str | None) -> bool:
-    """True if our allow rule exists and no inbound Block rule targets the exe (both readable without admin)."""
+FIREWALL_PS = r"""
+$e = '{exe}'; $p = '{port}'
+function blocking($r) {{ if (-not $r) {{ return }}; $r | Get-NetFirewallRule | ? {{ $_.Action -eq 'Block' -and $_.Direction -eq 'Inbound' -and $_.Enabled -eq 'True' }} }}
+$exe = if ($e) {{ @(blocking (Get-NetFirewallApplicationFilter -Program $e -EA 0)).Count }} else {{ 0 }}
+$port = @(blocking (Get-NetFirewallPortFilter -Protocol TCP -EA 0 | ? {{ $_.LocalPort -contains $p }})).Count
+$shield = @(Get-NetFirewallProfile | ? {{ $_.Enabled -eq 'True' -and $_.AllowInboundRules -eq 'False' }}).Count
+$other = @(Get-CimInstance -Namespace root/SecurityCenter2 -ClassName FirewallProduct -EA 0).Count
+"$exe $port $shield $other"
+"""
+
+
+def firewall_status(name: str, exe: str | None, port: int) -> dict:
+    """What could stop other devices reaching the web port; all readable without admin."""
     import subprocess
-    if subprocess.run(["netsh", "advfirewall", "firewall", "show", "rule", f"name={name}"],
-                      capture_output=True, creationflags=0x08000000).returncode:  # NO_WINDOW
-        return False
-    if not exe:
-        return True
-    # a "Cancel" on Windows' firewall popup leaves Block rules on the exe, and Block beats any Allow
-    ps = (f"@(Get-NetFirewallApplicationFilter -Program '{exe}' -EA SilentlyContinue | Get-NetFirewallRule | "
-          "? {$_.Action -eq 'Block' -and $_.Direction -eq 'Inbound' -and $_.Enabled -eq 'True'}).Count")
-    r = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True,
-                       creationflags=0x08000000)
-    return r.stdout.strip() == "0"
+    rule = subprocess.run(["netsh", "advfirewall", "firewall", "show", "rule", f"name={name}"],
+                          capture_output=True, creationflags=0x08000000).returncode == 0  # NO_WINDOW
+    r = subprocess.run(["powershell", "-NoProfile", "-Command", FIREWALL_PS.format(exe=(exe or "").replace("'", "''"), port=port)],
+                       capture_output=True, text=True, creationflags=0x08000000)
+    try:
+        exe_blocks, port_blocks, shield, other = (int(x) for x in r.stdout.split()[-4:])
+    except ValueError:  # PowerShell unavailable: rely on the rule check alone
+        exe_blocks = port_blocks = shield = other = 0
+    return {"rule": rule, "exe_blocks": exe_blocks, "port_blocks": port_blocks,
+            "shield": shield, "other_firewall": other}
 
 
-def firewall_open(port: int) -> None:
-    """Let other devices reach the web port on any network type; clear Block rules on our exe. One UAC prompt."""
+def firewall_open(port: int) -> str | None:
+    """Unblock everything Windows Firewall does to the web port, in one UAC prompt.
+
+    Returns a warning for what cannot be fixed from here (a third-party firewall), else None."""
     name = f"CNC Remote web {port}"
     exe = sys.executable if getattr(sys, "frozen", False) else None  # never open python.exe itself
-    if _firewall_ok(name, exe):
-        return
+    st = firewall_status(name, exe, port)
+    if st["rule"] and not (st["exe_blocks"] or st["port_blocks"] or st["shield"]):
+        return _other_firewall_warning(st, port)
     fw = "netsh advfirewall firewall"
     lines = ["@echo off",
              f'{fw} delete rule name="CNC Remote {port}" >nul',  # old private-only rule
              f'{fw} delete rule name="{name}" >nul']
-    if exe:
+    if st["port_blocks"]:  # Block rules on our port beat any Allow
+        lines.append(f"{fw} delete rule name=all dir=in protocol=tcp localport={port} >nul")
+    if st["shield"]:  # "Block all incoming connections" ignores every Allow rule
+        lines.append("netsh advfirewall set allprofiles firewallpolicy blockinbound,allowoutbound >nul")
+    if exe:  # removes Block rules left by "Cancel" on Windows' popup, and stops the popup
         lines += [f'{fw} delete rule name=all dir=in program="{exe}" >nul',
                   f'{fw} add rule name="{name}" dir=in action=allow program="{exe}" profile=any >nul']
     lines += [f'{fw} add rule name="{name}" dir=in action=allow protocol=TCP localport={port} profile=any',
@@ -114,6 +131,15 @@ def firewall_open(port: int) -> None:
             raise RuntimeError(f"Non sono riuscito ad aprire la porta {port} nel firewall di Windows.")
     finally:
         script.unlink(missing_ok=True)
+    return _other_firewall_warning(st, port)
+
+
+def _other_firewall_warning(st: dict, port: int) -> str | None:
+    if not st["other_firewall"]:
+        return None
+    return (f"Sul PC c'è un firewall di un antivirus (es. Norton, Kaspersky, Bitdefender, ESET).\n"
+            f"Il programma non può modificarlo: se il telefono non apre la pagina, consenti in quel firewall "
+            f"cnc-remote.exe o la porta TCP {port} in ingresso.")
 
 
 def _setupc(*args: str) -> str:
