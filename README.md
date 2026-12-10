@@ -23,6 +23,10 @@ Al primo avvio compare una sola richiesta UAC per installare la coppia di porte 
 | `--install-driver A,B` | - | installa la coppia virtuale (usato internamente con UAC) |
 | `--uninstall-driver` | - | rimuove la coppia virtuale |
 
+## Icona nella system tray
+
+Mentre il programma è attivo compare un’icona nella system tray (tooltip «CNC Remote»). Il menu mostra URL e PIN, «Apri pagina» apre la pagina web e «Esci» chiude il programma (porte chiuse, come con Ctrl+C). La finestra della console resta aperta. Se la tray non è disponibile (es. Linux senza sessione grafica) il programma funziona comunque, senza icona.
+
 ## Linux
 
 `python -m cnc_remote --port /dev/ttyUSB0` crea un pty e il link `/tmp/cnc-remote`: in Candle usa quel percorso come porta.

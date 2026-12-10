@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "cnc_remote"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = ["pyserial>=3.5", "aiohttp>=3.9"]
+dependencies = ["pyserial>=3.5", "aiohttp>=3.9", "pystray>=0.19", "Pillow>=10"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "pytest-aiohttp", "pyinstaller>=6"]

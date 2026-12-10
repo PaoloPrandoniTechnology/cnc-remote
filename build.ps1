@@ -10,5 +10,5 @@ if ($NoDriver) {
     $data += @("--add-data", "vendor/com0com;com0com")
 }
 # run.py: __main__.py usa import relativi, non funziona come script
-& .venv\Scripts\pyinstaller --noconfirm --onefile --name cnc-remote @data run.py
+& .venv\Scripts\pyinstaller --noconfirm --onefile --name cnc-remote --hidden-import pystray._win32 @data run.py
 if ($LASTEXITCODE) { throw "pyinstaller fallito" }
