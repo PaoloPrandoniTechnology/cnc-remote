@@ -1,57 +1,194 @@
 # CNC Remote
 
-Proxy tra Candle e una CNC GRBL: Candle continua a funzionare come sempre (tramite una porta COM virtuale) e in parallelo puoi fare il jog dal telefono, da una pagina web sulla rete locale.
+**Muovi la tua CNC dal telefono, mentre Candle resta collegato.**
 
-## Avvio rapido (Windows)
+CNC Remote è un piccolo programma per Windows (e Linux) che si mette "in mezzo" tra il computer e la CNC.
+Candle continua a funzionare esattamente come prima, e in più puoi spostare gli assi (fare il *jog*)
+dal telefono, con una pagina web sulla rete di casa o del laboratorio. Non serve installare app sul telefono.
 
-1. `cnc-remote.exe --port COM3` (la porta della CNC).
-2. Apri sul telefono l’URL stampato dal programma e inserisci il PIN mostrato.
-3. In Candle seleziona la porta `COM20`.
+<p align="center">
+  <img src="docs/screenshots/telefono-idle.jpg" width="260" alt="Pagina sul telefono con la macchina ferma">
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/telefono-lavorazione.jpg" width="260" alt="Pagina sul telefono durante una lavorazione: jog bloccato">
+</p>
+<p align="center"><em>A sinistra: macchina ferma, i pulsanti di jog sono attivi.
+A destra: lavorazione in corso, il jog è bloccato per sicurezza.</em></p>
 
-Al primo avvio compare una sola richiesta UAC per installare la coppia di porte virtuali (COM20/COM21); dagli avvii successivi non viene più richiesta.
+> ⚠️ **Stato del progetto:** versione iniziale. Il software è stato provato con test automatici ma
+> **non ancora su una macchina reale**. Le prime volte usalo con la mano vicina al pulsante di emergenza.
 
-## Opzioni
+---
 
-| Opzione | Default | Descrizione |
-|---|---|---|
-| `--port` | - | porta seriale della CNC (senza, elenca le porte ed esce con codice 2) |
-| `--baud` | 115200 | velocità seriale |
-| `--http` | 8080 | porta HTTP della pagina web |
-| `--pin` | casuale | PIN a 4 cifre |
-| `--virtual` | COM20,COM21 | coppia com0com: lato Candle, lato daemon |
-| `--link` | /tmp/cnc-remote | Linux: symlink del pty per Candle |
-| `--install-driver A,B` | - | installa la coppia virtuale (usato internamente con UAC) |
-| `--uninstall-driver` | - | rimuove TUTTE le coppie com0com presenti sul computer, non solo la nostra |
+## Come funziona, in breve
 
-## Icona nella system tray
+Normalmente Candle parla direttamente con la CNC attraverso il cavo USB. Una porta USB però può essere
+usata da un solo programma alla volta. CNC Remote prende lui la porta USB e crea per Candle una
+**porta "finta"** (virtuale), `COM20`: Candle si collega lì e non si accorge di nulla.
 
-Mentre il programma è attivo compare un’icona nella system tray (tooltip «CNC Remote»). Il menu mostra URL e PIN, «Apri pagina» apre la pagina web e «Esci» chiude il programma (porte chiuse, come con Ctrl+C). La finestra della console resta aperta. Se la tray non è disponibile (es. Linux senza sessione grafica) il programma funziona comunque, senza icona.
+```
+Candle ──► COM20 (porta virtuale) ──► CNC Remote ──► cavo USB ──► CNC (GRBL)
+                                          ▲
+                                   telefono (Wi-Fi)
+```
 
-## Firewall
+CNC Remote smista i messaggi in modo che le risposte della CNC tornino sempre al programma giusto,
+così Candle non perde mai il conto durante una lavorazione.
 
-Al primo avvio Windows Firewall chiede il permesso di rete: consenti l’accesso sulla rete **privata**.
+## Cosa ti serve
 
-## Linux
+- Un PC con **Windows 10 o 11** (64 bit) collegato alla CNC via USB.
+- Una CNC con firmware **GRBL** (quasi tutte le CNC hobbistiche e le incisori laser economici).
+- **Candle** (o un altro programma che usa una porta seriale).
+- Un telefono collegato alla **stessa rete Wi-Fi** del PC.
 
-`python -m cnc_remote --port /dev/ttyUSB0` crea un pty e il link `/tmp/cnc-remote`: in Candle usa quel percorso come porta.
+## Installazione
+
+1. Vai nella sezione [**Releases**](../../releases) di questa pagina e scarica `cnc-remote.exe`.
+2. Mettilo in una cartella a tua scelta (per esempio sul Desktop). Non c'è nient'altro da installare.
+
+## Primo avvio, passo per passo
+
+1. **Collega la CNC** al PC con il cavo USB e accendila.
+2. **Chiudi Candle** (se è aperto e collegato, tiene occupata la porta USB).
+3. **Fai doppio clic su `cnc-remote.exe`.** Si apre questa finestra:
+
+   <img src="docs/screenshots/impostazioni.png" width="360" alt="Finestra impostazioni">
+
+   - **Porta CNC:** scegli la porta della tua macchina (di solito `COM3`, `COM4`…).
+     Se non sai qual è, è quella che usavi prima in Candle.
+   - Gli altri campi vanno bene così. Il **PIN** vuoto significa "inventane uno nuovo a ogni avvio".
+   - Premi **Avvia**. Le scelte vengono ricordate per la volta successiva.
+4. **Solo la prima volta** Windows mostra due richieste:
+   - *"Consentire a questa app di apportare modifiche?"* → **Sì**. Serve per creare le porte virtuali
+     (usa il driver gratuito [com0com](https://sourceforge.net/projects/com0com/), già incluso).
+   - *Windows Firewall* → consenti l'accesso sulle **reti private**. Serve perché il telefono possa collegarsi.
+5. Nella finestra nera (la console) compare qualcosa come:
+   ```
+   Apri sul telefono: http://192.168.1.10:8080  PIN 4821
+   In Candle usa la porta: COM20
+   ```
+6. **Apri Candle** e collegalo alla porta **`COM20`** (non più a quella USB).
+7. **Sul telefono** apri il browser, scrivi l'indirizzo mostrato (es. `http://192.168.1.10:8080`)
+   e inserisci il PIN.
+
+Fatto! In basso a destra, vicino all'orologio, compare l'icona di CNC Remote.
+
+## Usare la pagina sul telefono
+
+| Elemento | A cosa serve |
+|---|---|
+| Riquadro in alto | Stato della macchina (`Idle` = ferma, `Run` = in lavorazione, `Jog` = in movimento) e posizione degli assi |
+| **X− X+ Y− Y+ Z− Z+** | Spostano l'asse della distanza scelta |
+| **Passo (mm)** | Di quanto si sposta a ogni tocco: 0,1 – 1 – 10 mm |
+| **Velocità** | Velocità dello spostamento in mm/min |
+| **Pausa** | Mette in pausa la macchina (come il pulsante "pausa" di Candle) |
+| **Riprendi** | Riprende dopo una pausa |
+| **Stop jog** | Ferma subito uno spostamento in corso |
+
+Il PIN viene ricordato dal telefono; se riavvii il programma con un PIN nuovo, la pagina te lo richiede.
+
+## Chiudere il programma
+
+Clic destro sull'icona vicino all'orologio → **Esci**. Dallo stesso menu puoi vedere indirizzo e PIN
+e aprire la pagina nel browser del PC. Chiudendo, la porta USB viene liberata e Candle può tornare
+a collegarsi direttamente alla CNC.
 
 ## Sicurezza
 
-- Il jog dal telefono funziona solo quando GRBL è in stato Idle.
-- Se il telefono si disconnette viene inviato subito il jog-cancel.
-- Solo rete locale (LAN): non esporre la porta HTTP su Internet. Il PIN è l’unica protezione.
+- **Il jog dal telefono funziona solo a macchina ferma.** Durante una lavorazione i pulsanti degli assi
+  sono disattivati (vedi la seconda immagine in alto).
+- Se il telefono perde la connessione mentre la macchina si sta spostando, lo spostamento viene fermato.
+- Ogni tocco sposta la macchina al massimo della distanza scelta (mai più di 100 mm).
+- **Il PIN è l'unica protezione:** usa il programma solo sulla tua rete, mai su una rete pubblica o
+  esposta a Internet. Dopo 20 PIN sbagliati il programma rifiuta tutti fino al riavvio.
+- **Riprendi** dal telefono fa ripartire anche una lavorazione messa in pausa da Candle: usalo con attenzione.
+- Il telefono non sostituisce il pulsante di emergenza della macchina.
 
-## Build
+## Problemi comuni
 
-Servono i file firmati di com0com in `vendor/com0com/` (vedi `vendor/com0com/SOURCE.txt`).
+**Nella finestra non vedo la porta della CNC.**
+La CNC non è collegata o accesa, oppure manca il driver del cavo USB (molte schede usano il chip CH340:
+cerca "driver CH340"). Puoi anche scrivere il nome della porta a mano.
+
+**"Impossibile aprire la porta".**
+Un altro programma sta usando la porta USB: chiudi Candle (o scollegalo) e riavvia CNC Remote.
+
+**Il telefono non apre la pagina.**
+Controlla che telefono e PC siano sulla stessa rete Wi-Fi e che il firewall abbia il permesso
+sulle reti private (Impostazioni di Windows → Firewall → Consenti app).
+
+**Windows rifiuta il driver delle porte virtuali.**
+Il driver com0com è firmato ma è datato. Su alcuni PC con "Integrità della memoria" attiva
+(Sicurezza di Windows → Sicurezza dispositivi → Isolamento core) viene bloccato.
+
+**Ho staccato il cavo USB.**
+Riavvia CNC Remote: non si ricollega da solo.
+
+**Voglio togliere le porte virtuali.**
+Apri il Prompt dei comandi nella cartella dell'exe e scrivi `cnc-remote.exe --uninstall-driver`.
+Attenzione: rimuove **tutte** le porte com0com presenti sul PC, anche quelle di altri programmi.
+
+---
+
+## Per utenti esperti
+
+### Opzioni da riga di comando
+
+Se lanci l'exe con delle opzioni, la finestra delle impostazioni non compare.
+
+| Opzione | Predefinito | Descrizione |
+|---|---|---|
+| `--port` | – | porta seriale della CNC (senza, elenca le porte disponibili) |
+| `--baud` | 115200 | velocità seriale |
+| `--http` | 8080 | porta della pagina web |
+| `--pin` | casuale | PIN a 4 cifre |
+| `--virtual` | COM20,COM21 | coppia di porte virtuali: lato Candle, lato programma |
+| `--link` | /tmp/cnc-remote | solo Linux: percorso della porta virtuale per Candle |
+| `--uninstall-driver` | – | rimuove tutte le coppie com0com |
+
+Esempio: `cnc-remote.exe --port COM3 --pin 1234`
+
+Le impostazioni della finestra sono salvate in `%APPDATA%\cnc-remote\settings.json`.
+
+### Linux
 
 ```
-uv venv; uv pip install --python .venv -e ".[dev]"
-.\build.ps1            # Windows -> dist\cnc-remote.exe
-.\build.ps1 -NoDriver  # senza com0com: l’exe non può installare il driver
-./build.sh             # Linux
+python -m cnc_remote --port /dev/ttyUSB0
+```
+Il programma crea una porta virtuale e il collegamento `/tmp/cnc-remote`: in Candle (o bCNC, UGS…)
+usa quel percorso come porta. Non servono driver.
+
+### Compilare dal codice sorgente
+
+Serve [uv](https://docs.astral.sh/uv/).
+
+```
+uv venv --python 3.12
+uv pip install --python .venv -e ".[dev]"
+.venv\Scripts\python -m pytest      # test
+.\build.ps1                          # Windows -> dist\cnc-remote.exe
+./build.sh                           # Linux
 ```
 
-## Licenza
+I file del driver com0com sono in `vendor/com0com/` (vedi `SOURCE.txt`).
 
-com0com è GPL-2.0: https://sourceforge.net/projects/com0com/ (il testo della GPL e un link al sorgente devono accompagnare ogni exe distribuito). `build.ps1` copia `SOURCE.txt` e i file di licenza presenti in `vendor/com0com` accanto a `dist\cnc-remote.exe`; senza file di licenza stampa un avviso.
+### Come è fatto
+
+| File | Cosa fa |
+|---|---|
+| `cnc_remote/router.py` | smista righe e risposte (`ok`/`error`) tra Candle, telefono e GRBL |
+| `cnc_remote/bridge.py` | legge e scrive sulle porte seriali |
+| `cnc_remote/jog.py` | costruisce i comandi di jog e decide quando sono permessi |
+| `cnc_remote/web.py` + `static/index.html` | server web e pagina per il telefono |
+| `cnc_remote/virtual_port.py` | porte virtuali (com0com su Windows, pty su Linux) |
+| `cnc_remote/settings_ui.py` | finestra delle impostazioni |
+| `cnc_remote/tray.py` | icona vicino all'orologio |
+
+Il progetto e le decisioni di design sono descritti in `docs/superpowers/specs/`.
+
+## Licenze
+
+- Il driver **com0com** incluso è software libero con licenza **GPL-2.0**
+  (testo in [`vendor/com0com/COPYING`](vendor/com0com/COPYING), sorgenti su
+  <https://sourceforge.net/projects/com0com/>).
+- Le altre librerie incluse nell'exe sono elencate in [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt).
