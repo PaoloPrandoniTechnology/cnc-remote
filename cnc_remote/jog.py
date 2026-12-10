@@ -16,4 +16,6 @@ def build_jog(x: int, y: int, z: int, step: float, feed: float) -> bytes:
 
 
 def jog_allowed(router: Router) -> bool:
-    return router.state in ("Idle", "Jog") and router.pending("candle") == 0
+    # phone lines in GRBL's RX buffer are invisible to Candle's char counting: keep them few
+    return (router.state in ("Idle", "Jog") and router.pending("candle") == 0
+            and router.pending("phone") < 2)

@@ -21,11 +21,15 @@ Al primo avvio compare una sola richiesta UAC per installare la coppia di porte 
 | `--virtual` | COM20,COM21 | coppia com0com: lato Candle, lato daemon |
 | `--link` | /tmp/cnc-remote | Linux: symlink del pty per Candle |
 | `--install-driver A,B` | - | installa la coppia virtuale (usato internamente con UAC) |
-| `--uninstall-driver` | - | rimuove la coppia virtuale |
+| `--uninstall-driver` | - | rimuove TUTTE le coppie com0com presenti sul computer, non solo la nostra |
 
 ## Icona nella system tray
 
 Mentre il programma è attivo compare un’icona nella system tray (tooltip «CNC Remote»). Il menu mostra URL e PIN, «Apri pagina» apre la pagina web e «Esci» chiude il programma (porte chiuse, come con Ctrl+C). La finestra della console resta aperta. Se la tray non è disponibile (es. Linux senza sessione grafica) il programma funziona comunque, senza icona.
+
+## Firewall
+
+Al primo avvio Windows Firewall chiede il permesso di rete: consenti l’accesso sulla rete **privata**.
 
 ## Linux
 

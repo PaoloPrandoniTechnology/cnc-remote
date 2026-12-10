@@ -20,3 +20,4 @@ if ($gpl) {
     $lic = Get-ChildItem vendor/com0com -File | Where-Object { $_.Name -match "license|copying" }
     if ($lic) { $lic | Copy-Item -Destination dist/ } else { Write-Warning "nessun file di licenza GPL in vendor/com0com: aggiungilo prima di distribuire l'exe." }
 }
+Copy-Item THIRD_PARTY_NOTICES.txt dist/

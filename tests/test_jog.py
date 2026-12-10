@@ -16,5 +16,10 @@ def test_jog_allowed_only_idle_and_candle_queue_empty():
     r.from_grbl(b"ok\r\n<Run|MPos:0,0,0>\r\n"); assert not jog_allowed(r)
     r.from_grbl(b"<Jog|MPos:0,0,0>\r\n"); assert jog_allowed(r)
 
+def test_jog_allowed_bounds_phone_queue():
+    r = Router(); r.from_grbl(b"<Idle|MPos:0,0,0>\r\n")
+    r.to_grbl("phone", b"$J=G91 X1\n"); assert jog_allowed(r)
+    r.to_grbl("phone", b"$J=G91 X1\n"); assert not jog_allowed(r)
+
 def test_realtime_bytes():
     assert REALTIME == {"hold": b"!", "resume": b"~", "cancel": b"\x85"}

@@ -1,5 +1,6 @@
 import os
 import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -56,7 +57,8 @@ def test_install_not_admin_relaunches(monkeypatch, tmp_path):
     vp.install_pair("COM20", "COM21")
     _, verb, exe, params, _, _ = seen[0]
     assert verb == "runas" and exe == sys.executable
-    assert params == f'-m cnc_remote --install-driver COM20,COM21'
+    assert params == '-I -m cnc_remote --install-driver COM20,COM21'
+    assert seen[0][4] == str(Path(vp.__file__).resolve().parent.parent)
 
 
 def test_uninstall_not_admin_relaunches(monkeypatch, tmp_path):
@@ -65,7 +67,7 @@ def test_uninstall_not_admin_relaunches(monkeypatch, tmp_path):
     seen = []
     _fake_ctypes(monkeypatch, False, lambda *a: (seen.append(a), 42)[1])
     vp.uninstall_pair()
-    assert seen[0][3] == "-m cnc_remote --uninstall-driver"
+    assert seen[0][3] == "-I -m cnc_remote --uninstall-driver"
 
 
 def test_not_admin_missing_setupc_no_uac(monkeypatch, tmp_path):
@@ -99,6 +101,18 @@ def test_open_pty_roundtrip(tmp_path):
     os.write(fd, b"again\n")
     assert master.read(6) == b"again\n"
     os.close(fd)
+    os.close(slave)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="pty is Linux only")
+def test_open_pty_write_never_blocks(tmp_path):
+    import time
+    master, slave = vp.open_pty(str(tmp_path / "port"))
+    t = time.monotonic()
+    master.write(b"x" * 1_000_000)
+    assert time.monotonic() - t < 1
+    assert master.read(10) == b""
+    master.close()
     os.close(slave)
 
 

@@ -45,10 +45,13 @@ def _setupc(*args: str) -> None:
 
 
 def _relaunch_elevated(flag: str) -> None:
-    cmd = [sys.executable] + ([] if getattr(sys, "frozen", False) else ["-m", "cnc_remote"]) + flag.split()
+    frozen = getattr(sys, "frozen", False)
+    cmd = [sys.executable] + ([] if frozen else ["-I", "-m", "cnc_remote"]) + flag.split()
+    # -I + project-root cwd: a module planted in the caller's cwd must not run elevated
+    cwd = None if frozen else str(Path(__file__).resolve().parent.parent)
     # ShellExecuteW returns <= 32 on failure (e.g. UAC refused)
     if ctypes.windll.shell32.ShellExecuteW(
-            None, "runas", cmd[0], subprocess.list2cmdline(cmd[1:]), None, 0) <= 32:
+            None, "runas", cmd[0], subprocess.list2cmdline(cmd[1:]), cwd, 0) <= 32:
         raise RuntimeError("elevation refused or failed")
 
 
@@ -86,5 +89,29 @@ def open_pty(link: str):
     if os.path.lexists(link):
         os.unlink(link)
     os.symlink(os.ttyname(slave), link)
-    return open(master, "r+b", buffering=0), slave
+    os.set_blocking(master, False)
+    return _PtyMaster(master), slave
+
+
+class _PtyMaster:
+    def __init__(self, fd: int):
+        self.fd = fd
+
+    def write(self, data: bytes) -> None:
+        try:
+            os.write(self.fd, data)
+        except BlockingIOError:  # Candle not attached: drop, like com0com EmuOverrun
+            pass
+
+    def read(self, n: int) -> bytes:
+        import select
+        if not select.select([self.fd], [], [], 0.05)[0]:
+            return b""
+        try:
+            return os.read(self.fd, n)
+        except BlockingIOError:
+            return b""
+
+    def close(self) -> None:
+        os.close(self.fd)
 
