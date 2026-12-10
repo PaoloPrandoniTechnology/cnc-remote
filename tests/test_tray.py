@@ -57,11 +57,14 @@ def test_main_quits_cleanly_via_tray(monkeypatch, capsys):
     monkeypatch.setattr(cli, "serve", forever)
     icons = []
 
-    def fake_start(title, info, on_quit):
+    def fake_start(title, info, on_quit, on_qr=None):
         threading.Timer(0.1, on_quit).start()  # like the tray thread
         icons.append(SimpleNamespace(stop=lambda: icons.append("stopped")))
         return icons[0]
     monkeypatch.setattr(cli, "start_tray", fake_start)
+    monkeypatch.setattr(cli, "show_qr", lambda url, text: qrs.append(url))
+    qrs = []
     assert cli.main(["--port", "COM3", "--pin", "1234"]) == 0
     assert len(closed) == 2 and "stopped" in icons
+    assert qrs and qrs[0].endswith(":8080/#pin=1234")
     assert "Traceback" not in capsys.readouterr().err

@@ -9,6 +9,7 @@ from cnc_remote import __main__ as cli
 def boxes(monkeypatch):
     """Record error windows instead of opening real ones; never touch the real firewall."""
     monkeypatch.setattr(cli, "firewall_open", lambda port: None)
+    monkeypatch.setattr(cli, "show_qr", lambda url, text: None)
     shown = []
     monkeypatch.setattr(cli, "ctypes", SimpleNamespace(windll=SimpleNamespace(
         user32=SimpleNamespace(MessageBoxW=lambda h, msg, title, flags: shown.append(msg)))))

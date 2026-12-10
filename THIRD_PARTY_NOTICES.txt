@@ -3,6 +3,7 @@ CNC Remote - third-party components bundled with the executable
 com0com (virtual serial port driver)  GPL-2.0   https://sourceforge.net/projects/com0com/
 pystray                               LGPL-3.0
 Pillow                                MIT-CMU (HPND)
+segno                                 BSD-3-Clause
 aiohttp                               Apache-2.0
 pyserial                              BSD-3-Clause
 Python                                PSF License

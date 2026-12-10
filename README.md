@@ -69,8 +69,13 @@ così Candle non perde mai il conto durante una lavorazione.
    In Candle usa la porta: COM20
    ```
 6. **Apri Candle** e collegalo alla porta **`COM20`** (non più a quella USB).
-7. **Sul telefono** apri il browser, scrivi l'indirizzo mostrato (es. `http://192.168.1.10:8080`)
-   e inserisci il PIN.
+7. **Sul telefono** inquadra il **QR code** che compare sullo schermo del PC con la fotocamera:
+   la pagina si apre ed entra da sola, senza scrivere il PIN. Il telefono deve essere sulla
+   **stessa Wi-Fi** del PC.
+
+   <img src="docs/screenshots/qr.png" width="240" alt="Finestra con il QR code">
+
+   In alternativa scrivi nel browser l'indirizzo mostrato (es. `http://192.168.1.10:8080`) e inserisci il PIN.
 
 Fatto! In basso a destra, vicino all'orologio, compare l'icona di CNC Remote.
 
@@ -87,11 +92,11 @@ Fatto! In basso a destra, vicino all'orologio, compare l'icona di CNC Remote.
 | **Riprendi** | Riprende dopo una pausa |
 | **STOP / ANNULLA** | Ferma subito uno spostamento in corso |
 
-Il PIN viene ricordato dal telefono; se riavvii il programma con un PIN nuovo, la pagina te lo richiede.
+Il PIN viene ricordato dal telefono; se riavvii il programma con un PIN nuovo, inquadra di nuovo il QR code.
 
 ## Chiudere il programma
 
-Clic destro sull'icona vicino all'orologio → **Esci**. Dallo stesso menu puoi vedere indirizzo e PIN
+Clic destro sull'icona vicino all'orologio → **Esci**. Dallo stesso menu puoi rivedere il **QR code**, l'indirizzo e il PIN
 e aprire la pagina nel browser del PC. Chiudendo, la porta USB viene liberata e Candle può tornare
 a collegarsi direttamente alla CNC.
 
@@ -116,6 +121,7 @@ cerca "driver CH340"). Puoi anche scrivere il nome della porta a mano.
 Un altro programma sta usando la porta USB: chiudi Candle (o scollegalo) e riavvia CNC Remote.
 
 **Il telefono non apre la pagina.**
+- Funziona solo in casa/laboratorio: da un'altra rete (fuori casa, dati mobili) non si può raggiungere.
 - Telefono e PC devono essere sulla **stessa rete Wi-Fi** (non la rete "ospiti").
 - La rete del PC deve essere **privata**: Impostazioni → Rete e Internet → Wi-Fi → proprietà → *Rete privata*.
 - Se all'avvio hai risposto *No* alla richiesta per il firewall, riavvia il programma e rispondi *Sì*.

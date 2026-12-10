@@ -54,6 +54,7 @@ footer{padding:14px 16px 22px;background:#1b2332;border-top:1px solid #263043}
 <script>
 const $=id=>document.getElementById(id);
 let ws,state="",step=localStorage.step||"1",pin,opened;
+const h=location.hash.match(/pin=(\d+)/);if(h){localStorage.pin=h[1];history.replaceState(null,"",location.pathname)}
 function getPin(){if(!localStorage.pin){const p=prompt("PIN");if(p)localStorage.pin=p}return localStorage.pin||""}
 const send=o=>ws&&ws.readyState==1&&ws.send(JSON.stringify(o));
 for(const s of ["0.1","1","5","10"]){const b=document.createElement("button");b.textContent=s+" mm";

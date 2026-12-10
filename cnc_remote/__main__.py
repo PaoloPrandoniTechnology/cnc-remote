@@ -13,6 +13,7 @@ from serial.tools.list_ports import comports
 
 from .bridge import Bridge
 from .router import Router
+from .qr import show_qr
 from .tray import start_tray
 from .virtual_port import firewall_open, install_pair, open_pty, pair_present, uninstall_pair
 from .web import make_app
@@ -61,8 +62,11 @@ async def serve(bridge, router, pin, http):
 
 async def run(bridge, router, pin, http, info):
     loop, task = asyncio.get_running_loop(), asyncio.current_task()
+    def qr():  # PIN in the #fragment: the phone logs in by itself, and it is never sent to the server
+        show_qr(f"{info.split()[0]}/#pin={pin}", f"Inquadra con il telefono (stessa Wi-Fi)\n{info}")
+    qr()
     # tray menu runs in its own thread: cancel the main task from there
-    icon = start_tray("CNC Remote", info, lambda: loop.call_soon_threadsafe(task.cancel))
+    icon = start_tray("CNC Remote", info, lambda: loop.call_soon_threadsafe(task.cancel), qr)
     try:
         await serve(bridge, router, pin, http)
     finally:

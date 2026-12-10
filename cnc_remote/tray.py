@@ -15,7 +15,7 @@ def make_icon_image():
     return img
 
 
-def start_tray(title, info, on_quit):
+def start_tray(title, info, on_quit, on_qr=None):
     """Show a tray icon in a daemon thread; None if unavailable (daemon keeps running)."""
     try:
         import pystray
@@ -27,6 +27,7 @@ def start_tray(title, info, on_quit):
 
         icon = pystray.Icon("cnc-remote", make_icon_image(), title, pystray.Menu(
             pystray.MenuItem(info, None, enabled=False),
+            pystray.MenuItem("Mostra QR code", lambda icon, item: on_qr and on_qr(), visible=on_qr is not None),
             pystray.MenuItem("Apri pagina", lambda icon, item: webbrowser.open(url)),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Esci", quit_)))
