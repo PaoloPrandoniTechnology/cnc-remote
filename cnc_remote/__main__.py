@@ -1,5 +1,7 @@
 import argparse
 import asyncio
+import ctypes
+import traceback
 import re
 import secrets
 import socket
@@ -68,6 +70,13 @@ async def run(bridge, router, pin, http, info):
             icon.stop()
 
 
+def show_error(msg: str) -> None:
+    """Print and, on Windows, show a message box: a double-clicked console closes before it can be read."""
+    print(f"Errore: {msg}")
+    if sys.platform == "win32":
+        ctypes.windll.user32.MessageBoxW(None, msg, "CNC Remote - errore", 0x10 | 0x40000)  # ICONERROR | TOPMOST
+
+
 def check_args(argv) -> str | None:
     try:
         parse_args(argv)
@@ -77,6 +86,15 @@ def check_args(argv) -> str | None:
 
 
 def main(argv=None) -> int:
+    try:
+        return _main(argv)
+    except Exception as e:  # last resort: never close silently
+        traceback.print_exc()
+        show_error(f"Errore imprevisto: {e}")
+        return 1
+
+
+def _main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if not argv:  # double-click: ask settings in a window
         from .settings_ui import ask
@@ -102,6 +120,7 @@ def main(argv=None) -> int:
         if sys.platform == "win32":
             cand, daemon = a.virtual.split(",")
             if not pair_present(cand, daemon):
+                print(f"Creo le porte virtuali {cand}/{daemon}: conferma le richieste di Windows...")
                 install_pair(cand, daemon)
             candle_side = serial.Serial(daemon, a.baud, timeout=0.05, write_timeout=0.5)
             where = cand
@@ -112,7 +131,8 @@ def main(argv=None) -> int:
         grbl = serial.Serial(a.port, a.baud, timeout=0.05, write_timeout=0.5)
         opened.append(grbl)
     except (serial.SerialException, OSError, RuntimeError) as e:
-        print(f"Errore: impossibile aprire la porta: {e}. Controlla {a.port} e la coppia virtuale {a.virtual}.")
+        show_error(f"Impossibile avviare: {e}\n\nControlla la porta della CNC ({a.port}) "
+                   f"e le porte virtuali ({a.virtual}).")
         for f in opened:
             f.close()
         return 1
@@ -124,7 +144,7 @@ def main(argv=None) -> int:
     try:
         asyncio.run(run(Bridge(grbl, candle_side, router), router, pin, a.http, info))
     except OSError as e:  # HTTP bind failed
-        print(f"porta HTTP {a.http} occupata o non disponibile: {e}")
+        show_error(f"porta HTTP {a.http} occupata o non disponibile: {e}")
         return 1
     except (KeyboardInterrupt, asyncio.CancelledError):  # Ctrl+C or tray "Esci"
         pass

@@ -77,13 +77,14 @@ Fatto! In basso a destra, vicino all'orologio, compare l'icona di CNC Remote.
 
 | Elemento | A cosa serve |
 |---|---|
-| Riquadro in alto | Stato della macchina (`Idle` = ferma, `Run` = in lavorazione, `Jog` = in movimento) e posizione degli assi |
-| **X− X+ Y− Y+ Z− Z+** | Spostano l'asse della distanza scelta |
-| **Passo (mm)** | Di quanto si sposta a ogni tocco: 0,1 – 1 – 10 mm |
+| **Connesso** (in alto a destra) | Verde se il telefono è collegato al programma |
+| Riquadro dello stato | Stato della macchina (`Idle` = ferma, `Run` = in lavorazione, `Jog` = in movimento) e posizione degli assi |
+| **X- X+ Y- Y+ Z+ Z-** | Spostano l'asse della distanza scelta (diventano grigi quando il jog non è permesso) |
+| **0.1 / 1 / 5 / 10 mm** | Di quanto si sposta a ogni tocco (quello blu è il passo scelto) |
 | **Velocità** | Velocità dello spostamento in mm/min |
 | **Pausa** | Mette in pausa la macchina (come il pulsante "pausa" di Candle) |
 | **Riprendi** | Riprende dopo una pausa |
-| **Stop jog** | Ferma subito uno spostamento in corso |
+| **STOP / ANNULLA** | Ferma subito uno spostamento in corso |
 
 Il PIN viene ricordato dal telefono; se riavvii il programma con un PIN nuovo, la pagina te lo richiede.
 
@@ -118,7 +119,8 @@ Controlla che telefono e PC siano sulla stessa rete Wi-Fi e che il firewall abbi
 sulle reti private (Impostazioni di Windows → Firewall → Consenti app).
 
 **Windows rifiuta il driver delle porte virtuali.**
-Il driver com0com è firmato ma è datato. Su alcuni PC con "Integrità della memoria" attiva
+Se qualcosa va storto il programma non si chiude più in silenzio: compare una finestra con l'errore
+(e il messaggio di com0com). Il driver com0com è firmato ma è datato. Su alcuni PC con "Integrità della memoria" attiva
 (Sicurezza di Windows → Sicurezza dispositivi → Isolamento core) viene bloccato.
 
 **Ho staccato il cavo USB.**

@@ -5,6 +5,25 @@ import pytest
 from cnc_remote import __main__ as cli
 
 
+@pytest.fixture(autouse=True)
+def boxes(monkeypatch):
+    """Record error windows instead of opening real ones."""
+    shown = []
+    monkeypatch.setattr(cli, "ctypes", SimpleNamespace(windll=SimpleNamespace(
+        user32=SimpleNamespace(MessageBoxW=lambda h, msg, title, flags: shown.append(msg)))))
+    return shown
+
+
+def test_unexpected_error_shows_window(monkeypatch, boxes):
+    monkeypatch.setattr(cli.sys, "platform", "win32")
+
+    def boom(*a):
+        raise ValueError("kaboom")
+    monkeypatch.setattr(cli, "pair_present", boom)
+    assert cli.main(["--port", "COM3"]) == 1
+    assert boxes and "kaboom" in boxes[0]
+
+
 def test_defaults():
     a = cli.parse_args([])
     assert (a.port, a.baud, a.http, a.pin, a.virtual) == (None, 115200, 8080, None, "COM20,COM21")
@@ -55,14 +74,14 @@ def test_uninstall_driver(monkeypatch):
     assert cli.main(["--uninstall-driver"]) == 0 and calls
 
 
-def test_open_failure(monkeypatch, capsys):
+def test_open_failure(monkeypatch, capsys, boxes):
     def boom(*a, **k):
         raise cli.serial.SerialException("nope")
     monkeypatch.setattr(cli.serial, "Serial", boom)
     monkeypatch.setattr(cli, "pair_present", lambda a, b: True)
     monkeypatch.setattr(cli.sys, "platform", "win32")
     assert cli.main(["--port", "COM3"]) == 1
-    assert "COM3" in capsys.readouterr().out
+    assert "COM3" in capsys.readouterr().out and "COM3" in boxes[0]
 
 
 def test_http_bind_failure(monkeypatch, capsys):

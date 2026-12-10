@@ -1,13 +1,15 @@
 import ctypes
 import os
-import subprocess
+import platform
 import sys
+import tempfile
 import time
 from pathlib import Path
 
 from serial.tools.list_ports import comports
 
-RELAUNCH_TIMEOUT = 60  # seconds to wait for the elevated child to create the pair
+PAIR_WAIT = 30  # seconds for Windows to publish the new ports after setupc succeeded
+SETUPC_TIMEOUT = 600  # the user may sit on the UAC / driver-trust dialogs
 
 
 def vendor_dir() -> Path:
@@ -31,54 +33,81 @@ def pair_present(a: str, b: str) -> bool:
 
 
 def _require_setupc() -> Path:
+    if platform.machine().upper() not in ("AMD64", "X86_64"):
+        raise RuntimeError(f"Il driver com0com incluso funziona solo su Windows 64 bit (x64); "
+                           f"questo PC è {platform.machine()}.")
     exe = vendor_dir() / "setupc.exe"
     if not exe.exists():  # checked before any UAC prompt
         raise FileNotFoundError(f"{exe} mancante: driver com0com non incluso in questa build (copia i file in vendor/com0com)")
     return exe
 
 
-def _setupc(*args: str) -> None:
+def _run_elevated(exe: Path, args: list[str]) -> int:
+    """Run exe as administrator (UAC prompt), wait for it, return its exit code."""
+    import subprocess
+    from ctypes import wintypes
+
+    class SEI(ctypes.Structure):
+        _fields_ = [("cbSize", wintypes.DWORD), ("fMask", ctypes.c_ulong), ("hwnd", wintypes.HWND),
+                    ("lpVerb", wintypes.LPCWSTR), ("lpFile", wintypes.LPCWSTR),
+                    ("lpParameters", wintypes.LPCWSTR), ("lpDirectory", wintypes.LPCWSTR),
+                    ("nShow", ctypes.c_int), ("hInstApp", wintypes.HINSTANCE), ("lpIDList", ctypes.c_void_p),
+                    ("lpClass", wintypes.LPCWSTR), ("hkeyClass", wintypes.HKEY), ("dwHotKey", wintypes.DWORD),
+                    ("hIcon", wintypes.HANDLE), ("hProcess", wintypes.HANDLE)]
+
+    shell32 = ctypes.WinDLL("shell32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    sei = SEI(cbSize=ctypes.sizeof(SEI), fMask=0x40 | 0x100,  # NOCLOSEPROCESS | NOASYNC
+              lpVerb="runas", lpFile=str(exe), lpParameters=subprocess.list2cmdline(args),
+              lpDirectory=str(exe.parent), nShow=0)
+    if not shell32.ShellExecuteExW(ctypes.byref(sei)):
+        err = ctypes.get_last_error()
+        if err == 1223:  # ERROR_CANCELLED
+            raise RuntimeError("Richiesta di amministratore annullata: senza il permesso non posso creare le porte virtuali.")
+        raise RuntimeError(f"Impossibile avviare {exe.name} come amministratore (errore Windows {err}).")
+    try:
+        if kernel32.WaitForSingleObject(sei.hProcess, SETUPC_TIMEOUT * 1000) != 0:
+            raise RuntimeError(f"{exe.name} non ha finito entro {SETUPC_TIMEOUT} s.")
+        code = wintypes.DWORD()
+        kernel32.GetExitCodeProcess(sei.hProcess, ctypes.byref(code))
+        return code.value
+    finally:
+        kernel32.CloseHandle(sei.hProcess)
+
+
+def _setupc(*args: str) -> str:
+    """Run com0com setupc elevated (its manifest requires admin anyway); return its output."""
     exe = _require_setupc()
-    r = subprocess.run([str(exe), *args], cwd=vendor_dir(), capture_output=True, text=True)
-    if r.returncode:
-        raise RuntimeError(f"setupc {' '.join(args)} failed ({r.returncode}): {r.stdout}{r.stderr}")
-
-
-def _relaunch_elevated(flag: str) -> None:
-    frozen = getattr(sys, "frozen", False)
-    cmd = [sys.executable] + ([] if frozen else ["-I", "-m", "cnc_remote"]) + flag.split()
-    # -I + project-root cwd: a module planted in the caller's cwd must not run elevated
-    cwd = None if frozen else str(Path(__file__).resolve().parent.parent)
-    # ShellExecuteW returns <= 32 on failure (e.g. UAC refused)
-    if ctypes.windll.shell32.ShellExecuteW(
-            None, "runas", cmd[0], subprocess.list2cmdline(cmd[1:]), cwd, 0) <= 32:
-        raise RuntimeError("elevation refused or failed")
-
-
-def _is_admin() -> bool:
-    return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    out = Path(tempfile.gettempdir()) / f"cnc-remote-setupc-{os.getpid()}.log"
+    out.unlink(missing_ok=True)
+    code = _run_elevated(exe, ["--output", str(out), *args])
+    try:
+        text = out.read_text(errors="replace").strip()
+        out.unlink()
+    except OSError:
+        text = "(nessun output da setupc)"
+    if code:
+        raise RuntimeError(f"Installazione delle porte virtuali non riuscita (setupc codice {code}).\n\n{text}")
+    return text
 
 
 def install_pair(a: str, b: str) -> None:
-    _require_setupc()
-    if _is_admin():
-        # EmuOverrun: writes to the Candle side while Candle is closed are dropped, not blocked
-        _setupc("--silent", "install", f"PortName={a},EmuOverrun=yes", f"PortName={b},EmuOverrun=yes")
-        return
-    _relaunch_elevated(f"--install-driver {a},{b}")
-    deadline = time.monotonic() + RELAUNCH_TIMEOUT
+    # no --silent: Windows may need to ask the user to trust the driver publisher
+    # EmuOverrun: writes to the Candle side while Candle is closed are dropped, not blocked
+    _setupc("--wait", "60", "install", f"PortName={a},EmuOverrun=yes", f"PortName={b},EmuOverrun=yes")
+    deadline = time.monotonic() + PAIR_WAIT
     while not pair_present(a, b):
         if time.monotonic() > deadline:
-            raise RuntimeError(f"{a}/{b} did not appear within {RELAUNCH_TIMEOUT}s")
+            raise RuntimeError(
+                f"Il driver è stato installato ma le porte {a}/{b} non sono comparse.\n"
+                "Probabilmente Windows ha bloccato il driver com0com: apri Gestione dispositivi e controlla "
+                "\"com0com - serial port emulators\". Se c'è un errore di firma o di \"Integrità della memoria\" "
+                "(Sicurezza di Windows > Sicurezza dispositivi > Isolamento core), disattivala e riavvia il PC.")
         time.sleep(0.5)
 
 
 def uninstall_pair() -> None:
-    _require_setupc()
-    if _is_admin():
-        _setupc("--silent", "uninstall")
-    else:
-        _relaunch_elevated("--uninstall-driver")
+    _setupc("--silent", "uninstall")
 
 
 def open_pty(link: str):

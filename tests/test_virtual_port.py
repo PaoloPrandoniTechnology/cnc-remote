@@ -15,78 +15,65 @@ def test_pair_present(monkeypatch):
     assert not vp.pair_present("COM20", "COM22")
 
 
-def _fake_ctypes(monkeypatch, admin, shell):
-    windll = SimpleNamespace(
-        shell32=SimpleNamespace(IsUserAnAdmin=lambda: admin, ShellExecuteW=shell))
-    monkeypatch.setattr(vp.ctypes, "windll", windll, raising=False)
-
-
-def test_install_admin_runs_setupc(monkeypatch, tmp_path):
+def _setup(monkeypatch, tmp_path, code=0, output="", present=True):
     (tmp_path / "setupc.exe").touch()
     monkeypatch.setattr(vp, "vendor_dir", lambda: tmp_path)
-    _fake_ctypes(monkeypatch, True, None)
+    monkeypatch.setattr(vp.platform, "machine", lambda: "AMD64")
+    monkeypatch.setattr(vp, "pair_present", lambda a, b: present)
     calls = []
-    monkeypatch.setattr(vp.subprocess, "run", lambda *a, **k: (
-        calls.append((a, k)), SimpleNamespace(returncode=0, stdout="ok", stderr=""))[1])
+
+    def run(exe, args):
+        calls.append((exe, args))
+        Path(args[1]).write_text(output)  # setupc --output <file>
+        return code
+    monkeypatch.setattr(vp, "_run_elevated", run)
+    return calls
+
+
+def test_install_runs_setupc_elevated(monkeypatch, tmp_path):
+    calls = _setup(monkeypatch, tmp_path)
     vp.install_pair("COM20", "COM21")
-    args, kw = calls[0]
-    assert args[0] == [str(tmp_path / "setupc.exe"), "--silent", "install",
-                       "PortName=COM20,EmuOverrun=yes", "PortName=COM21,EmuOverrun=yes"]
-    assert kw["cwd"] == tmp_path
+    exe, args = calls[0]
+    assert exe == tmp_path / "setupc.exe"
+    assert args[0] == "--output" and args[2:] == [
+        "--wait", "60", "install", "PortName=COM20,EmuOverrun=yes", "PortName=COM21,EmuOverrun=yes"]
+    assert not Path(args[1]).exists()  # output file cleaned up
 
 
-def test_install_failure_and_missing(monkeypatch, tmp_path):
-    monkeypatch.setattr(vp, "vendor_dir", lambda: tmp_path)
-    _fake_ctypes(monkeypatch, True, None)
-    with pytest.raises(FileNotFoundError):
-        vp.install_pair("COM20", "COM21")
-    (tmp_path / "setupc.exe").touch()
-    monkeypatch.setattr(vp.subprocess, "run", lambda *a, **k: SimpleNamespace(
-        returncode=1, stdout="boom", stderr=""))
-    with pytest.raises(RuntimeError, match="boom"):
+def test_install_failure_reports_setupc_output(monkeypatch, tmp_path):
+    _setup(monkeypatch, tmp_path, code=1, output="Install not completed!")
+    with pytest.raises(RuntimeError, match="Install not completed!"):
         vp.install_pair("COM20", "COM21")
 
 
-def test_install_not_admin_relaunches(monkeypatch, tmp_path):
-    (tmp_path / "setupc.exe").touch()
-    monkeypatch.setattr(vp, "vendor_dir", lambda: tmp_path)
-    seen = []
-    _fake_ctypes(monkeypatch, False, lambda *a: (seen.append(a), 42)[1])
-    monkeypatch.setattr(vp, "pair_present", lambda a, b: True)
-    monkeypatch.setattr(vp.subprocess, "run", lambda *a, **k: pytest.fail("no setupc"))
-    vp.install_pair("COM20", "COM21")
-    _, verb, exe, params, _, _ = seen[0]
-    assert verb == "runas" and exe == sys.executable
-    assert params == '-I -m cnc_remote --install-driver COM20,COM21'
-    assert seen[0][4] == str(Path(vp.__file__).resolve().parent.parent)
+def test_install_ports_never_appear(monkeypatch, tmp_path):
+    _setup(monkeypatch, tmp_path, present=False)
+    monkeypatch.setattr(vp, "PAIR_WAIT", 0.05)
+    with pytest.raises(RuntimeError, match="Gestione dispositivi"):
+        vp.install_pair("COM20", "COM21")
 
 
-def test_uninstall_not_admin_relaunches(monkeypatch, tmp_path):
-    (tmp_path / "setupc.exe").touch()
-    monkeypatch.setattr(vp, "vendor_dir", lambda: tmp_path)
-    seen = []
-    _fake_ctypes(monkeypatch, False, lambda *a: (seen.append(a), 42)[1])
+def test_uninstall_runs_setupc(monkeypatch, tmp_path):
+    calls = _setup(monkeypatch, tmp_path)
     vp.uninstall_pair()
-    assert seen[0][3] == "-I -m cnc_remote --uninstall-driver"
+    assert calls[0][1][2:] == ["--silent", "uninstall"]
 
 
-def test_not_admin_missing_setupc_no_uac(monkeypatch, tmp_path):
+def test_missing_setupc_no_uac(monkeypatch, tmp_path):
     monkeypatch.setattr(vp, "vendor_dir", lambda: tmp_path)
-    _fake_ctypes(monkeypatch, False, lambda *a: pytest.fail("UAC must not be prompted"))
+    monkeypatch.setattr(vp, "_run_elevated", lambda *a: pytest.fail("UAC must not be prompted"))
     with pytest.raises(FileNotFoundError):
         vp.install_pair("COM20", "COM21")
     with pytest.raises(FileNotFoundError):
         vp.uninstall_pair()
 
 
-def test_relaunch_timeout(monkeypatch, tmp_path):
-    (tmp_path / "setupc.exe").touch()
-    monkeypatch.setattr(vp, "vendor_dir", lambda: tmp_path)
-    _fake_ctypes(monkeypatch, False, lambda *a: 42)
-    monkeypatch.setattr(vp, "pair_present", lambda a, b: False)
-    monkeypatch.setattr(vp, "RELAUNCH_TIMEOUT", 0.05)
-    with pytest.raises(RuntimeError):
+def test_non_x64_windows_refused_before_uac(monkeypatch, tmp_path):
+    calls = _setup(monkeypatch, tmp_path)
+    monkeypatch.setattr(vp.platform, "machine", lambda: "ARM64")
+    with pytest.raises(RuntimeError, match="64 bit"):
         vp.install_pair("COM20", "COM21")
+    assert not calls
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="pty is Linux only")

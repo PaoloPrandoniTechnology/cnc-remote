@@ -1,49 +1,81 @@
 <!DOCTYPE html>
 <html lang="it"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<meta name="theme-color" content="#131a26">
 <title>CNC Remote</title>
 <style>
-body{font:18px sans-serif;margin:8px;background:#111;color:#eee}
-#st{padding:8px;background:#222;border-radius:6px;margin-bottom:8px;white-space:pre-line}
-.g{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
-button{min-height:56px;font-size:20px;border:0;border-radius:8px;background:#2a6;color:#fff}
-button.off{opacity:.35}
-select,input{font-size:20px;min-height:48px;width:100%}
-.r{display:flex;gap:8px}.r button{flex:1}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:#141b27;color:#e8edf5;
+  font:16px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;padding:16px 18px;background:#1b2332;
+  border-bottom:1px solid #263043}
+h1{margin:0;font-size:20px;font-weight:700}
+#badge{font-size:13px;padding:4px 12px;border-radius:999px;background:#5a2a2a;color:#ffb4b4}
+#badge.on{background:#174d35;color:#6ee7a8}
+main{flex:1;padding:16px;display:flex;flex-direction:column;gap:14px}
+#st{font:15px ui-monospace,Consolas,monospace;padding:12px 14px;border:1px solid #33405a;border-radius:10px;
+  background:#1a2231;line-height:1.5;word-break:break-all}
+#msg{min-height:1.2em;color:#fbbf24;font-size:14px}
+.steps{display:flex;gap:10px}
+.steps button{flex:1;min-height:42px;font-size:15px}
+.steps button.sel{background:#2563eb;border-color:#60a5fa;color:#fff;box-shadow:0 0 0 2px #1d4ed8}
+button{border:1px solid #3a4660;border-radius:10px;background:#2a3346;color:#e8edf5;font-weight:700;cursor:pointer}
+button:active{filter:brightness(1.3)}
+.pad{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,66px);gap:10px;margin:14px 0}
+.pad button{font-size:22px;box-shadow:0 2px 6px #0006}
+#yp{grid-area:1/2}#xm{grid-area:2/1}#xp{grid-area:2/3}#ym{grid-area:3/2}
+#zp{grid-area:1/4/span 1}#zm{grid-area:3/4}
+#zp{margin-top:20px;margin-bottom:-20px}#zm{margin-top:-20px;margin-bottom:20px}
+.pad.off button{opacity:.3}
+.row{display:flex;gap:10px;align-items:center;font-size:14px;color:#aab4c5}
+.row input{flex:1}
+.row button{flex:1;min-height:42px;font-size:15px}
+footer{padding:14px 16px 22px;background:#1b2332;border-top:1px solid #263043}
+#stop{width:100%;min-height:60px;font-size:18px;background:#ef2b3a;border-color:#ff5866;color:#fff;letter-spacing:.5px}
 </style></head><body>
-<div id="st">Disconnesso</div>
-<div id="msg" style="min-height:1.4em;color:#fb4"></div>
-<div class="g" id="jog"></div>
-<label>Passo (mm) <select id="step"><option>0.1<option selected>1<option>10</select></label>
-<label>Velocità <span id="fv">1000</span> mm/min
-<input id="feed" type="range" min="100" max="5000" step="100" value="1000"></label>
-<div class="r" style="margin-top:8px">
-<button data-rt="hold">Pausa</button><button data-rt="resume">Riprendi</button>
-<button data-rt="cancel" style="background:#c33">Stop jog</button></div>
+<header><h1>CNC Remote JOG</h1><span id="badge">Disconnesso</span></header>
+<main>
+<div id="st">Stato: —</div>
+<div id="msg"></div>
+<div class="steps" id="steps"></div>
+<div class="pad" id="pad">
+<button id="yp" data-a="1" data-s="1">Y+</button>
+<button id="xm" data-a="0" data-s="-1">X-</button>
+<button id="xp" data-a="0" data-s="1">X+</button>
+<button id="ym" data-a="1" data-s="-1">Y-</button>
+<button id="zp" data-a="2" data-s="1">▲<br>Z+</button>
+<button id="zm" data-a="2" data-s="-1">Z-<br>▼</button>
+</div>
+<label class="row">Velocità <input id="feed" type="range" min="100" max="5000" step="100" value="1000">
+<span id="fv">1000</span> mm/min</label>
+<div class="row"><button data-rt="hold">Pausa</button><button data-rt="resume">Riprendi</button></div>
+</main>
+<footer><button id="stop" data-rt="cancel">STOP / ANNULLA</button></footer>
 <script>
 const $=id=>document.getElementById(id);
-let ws,state="";
-let pin,opened;
+let ws,state="",step=localStorage.step||"1",pin,opened;
 function getPin(){if(!localStorage.pin){const p=prompt("PIN");if(p)localStorage.pin=p}return localStorage.pin||""}
 const send=o=>ws&&ws.readyState==1&&ws.send(JSON.stringify(o));
-for(const [a,i] of [["X",0],["Y",1],["Z",2]])for(const s of [-1,1]){
-  const b=document.createElement("button");b.textContent=a+(s<0?"−":"+");
-  b.onclick=()=>{const d=[0,0,0];d[i]=s;
-    send({jog:{x:d[0],y:d[1],z:d[2],step:+$("step").value,feed:+$("feed").value}})};
-  $("jog").append(b)}
+for(const s of ["0.1","1","5","10"]){const b=document.createElement("button");b.textContent=s+" mm";
+  b.onclick=()=>{step=localStorage.step=s;mark()};b.dataset.v=s;$("steps").append(b)}
+function mark(){document.querySelectorAll("#steps button").forEach(b=>b.classList.toggle("sel",b.dataset.v==step))}
+mark();
+document.querySelectorAll("#pad button").forEach(b=>b.onclick=()=>{const d=[0,0,0];d[+b.dataset.a]=+b.dataset.s;
+  send({jog:{x:d[0],y:d[1],z:d[2],step:+step,feed:+$("feed").value}})});
 document.querySelectorAll("[data-rt]").forEach(b=>b.onclick=()=>send({rt:b.dataset.rt}));
 $("feed").oninput=()=>$("fv").textContent=$("feed").value;
-function enable(){const ok=state=="Idle"||state=="Jog";
-  document.querySelectorAll("#jog button").forEach(b=>b.classList.toggle("off",!ok))}
+function enable(){$("pad").classList.toggle("off",!(state=="Idle"||state=="Jog"))}
+function badge(on){$("badge").textContent=on?"Connesso":"Disconnesso";$("badge").classList.toggle("on",on)}
 function connect(){
   pin=getPin();opened=false;
   ws=new WebSocket((location.protocol=="https:"?"wss://":"ws://")+location.host+"/ws?pin="+encodeURIComponent(pin));
   ws.onmessage=e=>{const m=JSON.parse(e.data);
     if(m.status){const p=m.status.slice(1,-1).split("|");state=p[0].split(":")[0];
-      $("st").textContent=p.filter(x=>/^(MPos|WPos)/.test(x)).join("\n")?state+"\n"+p.filter(x=>/^(MPos|WPos)/.test(x)).join("\n"):state;enable()}
+      $("st").textContent=["Stato: "+state,...p.filter(x=>/^(MPos|WPos)/.test(x)).map(x=>x.replace(":",": "))].join(" | ");
+      enable()}
     else if(m.error)$("msg").textContent="Errore: "+m.error;
     else if(/^(error|ALARM):/i.test(m.line||""))$("msg").textContent="Messaggio GRBL: "+m.line};
-  ws.onopen=()=>opened=true;
-  ws.onclose=()=>{if(!opened)localStorage.removeItem("pin");$("st").textContent="Disconnesso";state="";enable();setTimeout(connect,2000)}}
+  ws.onopen=()=>{opened=true;badge(true)};
+  ws.onclose=()=>{if(!opened)localStorage.removeItem("pin");badge(false);$("st").textContent="Stato: —";state="";enable();setTimeout(connect,2000)}}
 connect();
 </script></body></html>
