@@ -28,7 +28,7 @@ def test_unexpected_error_shows_window(monkeypatch, boxes):
 
 def test_defaults():
     a = cli.parse_args([])
-    assert (a.port, a.baud, a.http, a.pin, a.virtual) == (None, 115200, 8080, None, "COM20,COM21")
+    assert (a.port, a.baud, a.http, a.pin, a.virtual) == (None, 115200, 80, None, "COM20,COM21")
     assert a.link == "/tmp/cnc-remote"
 
 
@@ -96,4 +96,4 @@ def test_http_bind_failure(monkeypatch, capsys):
     monkeypatch.setattr(cli, "serve", bad_serve)
     monkeypatch.setattr(cli, "start_tray", lambda *a: None)
     assert cli.main(["--port", "COM3", "--pin", "1234"]) == 1
-    assert "porta HTTP 8080 occupata o non disponibile: in uso" in capsys.readouterr().out
+    assert "porta HTTP 80 occupata o non disponibile: in uso" in capsys.readouterr().out

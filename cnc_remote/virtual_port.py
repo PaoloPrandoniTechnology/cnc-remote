@@ -81,8 +81,8 @@ function blocking($r) {{ if (-not $r) {{ return }}; $r | Get-NetFirewallRule | ?
 $exe = if ($e) {{ @(blocking (Get-NetFirewallApplicationFilter -Program $e -EA 0)).Count }} else {{ 0 }}
 $port = @(blocking (Get-NetFirewallPortFilter -Protocol TCP -EA 0 | ? {{ $_.LocalPort -contains $p }})).Count
 $shield = @(Get-NetFirewallProfile | ? {{ $_.Enabled -eq 'True' -and $_.AllowInboundRules -eq 'False' }}).Count
-$other = @(Get-CimInstance -Namespace root/SecurityCenter2 -ClassName FirewallProduct -EA 0).Count
-"$exe $port $shield $other"
+"$exe $port $shield"
+@(Get-CimInstance -Namespace root/SecurityCenter2 -ClassName FirewallProduct -EA 0).displayName -join ', '
 """
 
 
@@ -93,10 +93,12 @@ def firewall_status(name: str, exe: str | None, port: int) -> dict:
                           capture_output=True, creationflags=0x08000000).returncode == 0  # NO_WINDOW
     r = subprocess.run(["powershell", "-NoProfile", "-Command", FIREWALL_PS.format(exe=(exe or "").replace("'", "''"), port=port)],
                        capture_output=True, text=True, creationflags=0x08000000)
+    lines = (r.stdout or "").splitlines() + ["", ""]
     try:
-        exe_blocks, port_blocks, shield, other = (int(x) for x in r.stdout.split()[-4:])
+        exe_blocks, port_blocks, shield = (int(x) for x in lines[0].split())
     except ValueError:  # PowerShell unavailable: rely on the rule check alone
-        exe_blocks = port_blocks = shield = other = 0
+        exe_blocks = port_blocks = shield = 0
+    other = lines[1].strip()  # names of third-party firewalls, if any
     return {"rule": rule, "exe_blocks": exe_blocks, "port_blocks": port_blocks,
             "shield": shield, "other_firewall": other}
 
@@ -137,9 +139,9 @@ def firewall_open(port: int) -> str | None:
 def _other_firewall_warning(st: dict, port: int) -> str | None:
     if not st["other_firewall"]:
         return None
-    return (f"Sul PC c'è un firewall di un antivirus (es. Norton, Kaspersky, Bitdefender, ESET).\n"
-            f"Il programma non può modificarlo: se il telefono non apre la pagina, consenti in quel firewall "
-            f"cnc-remote.exe o la porta TCP {port} in ingresso.")
+    return (f"Sul PC c'è anche il firewall di: {st['other_firewall']}.\n\n"
+            f"Il programma non può modificarlo da solo. Se il telefono non apre la pagina, apri {st['other_firewall']} "
+            f"e consenti cnc-remote.exe (oppure la porta TCP {port} in ingresso).")
 
 
 def _setupc(*args: str) -> str:

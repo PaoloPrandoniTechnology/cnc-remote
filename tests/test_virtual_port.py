@@ -112,7 +112,7 @@ def test_pair_present_via_registry(monkeypatch):
 
 
 EXE = r"C:\app\cnc-remote.exe"
-OK = {"rule": True, "exe_blocks": 0, "port_blocks": 0, "shield": 0, "other_firewall": 0}
+OK = {"rule": True, "exe_blocks": 0, "port_blocks": 0, "shield": 0, "other_firewall": ""}
 
 
 def _fw(monkeypatch, **status):
@@ -146,10 +146,11 @@ def test_firewall_clears_port_blocks_and_block_all(monkeypatch):
 
 
 def test_firewall_third_party_warning(monkeypatch):
-    _fw(monkeypatch, other_firewall=1)
-    assert "TCP 8080" in vp.firewall_open(8080)
+    _fw(monkeypatch, other_firewall="Norton 360")
+    w = vp.firewall_open(8080)
+    assert "Norton 360" in w and "TCP 8080" in w
 
 
 def test_firewall_status_parses(monkeypatch):
-    monkeypatch.setattr(subprocess, "run", lambda args, **k: SimpleNamespace(returncode=0, stdout="2 0 1 0\n"))
-    assert vp.firewall_status("n", EXE, 8080) == dict(OK, exe_blocks=2, shield=1)
+    monkeypatch.setattr(subprocess, "run", lambda args, **k: SimpleNamespace(returncode=0, stdout="2 0 1\nESET Firewall\n"))
+    assert vp.firewall_status("n", EXE, 8080) == dict(OK, exe_blocks=2, shield=1, other_firewall="ESET Firewall")

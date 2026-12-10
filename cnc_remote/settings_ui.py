@@ -6,12 +6,15 @@ from pathlib import Path
 from serial.tools.list_ports import comports
 
 FILE = Path(os.environ.get("APPDATA") or Path.home()) / "cnc-remote" / "settings.json"
-DEFAULTS = {"port": "", "baud": "115200", "http": "8080", "pin": "", "virtual": "COM20,COM21"}
+DEFAULTS = {"port": "", "baud": "115200", "http": "80", "pin": "", "virtual": "COM20,COM21"}
 
 
 def load() -> dict:
     try:
-        return {**DEFAULTS, **json.loads(FILE.read_text(encoding="utf-8"))}
+        s = {**DEFAULTS, **json.loads(FILE.read_text(encoding="utf-8"))}
+        if s["http"] == "8080":  # old default: move to the standard web port
+            s["http"] = "80"
+        return s
     except (OSError, ValueError):
         return dict(DEFAULTS)
 

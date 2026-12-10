@@ -23,7 +23,7 @@ def parse_args(argv):
     p = argparse.ArgumentParser(prog="cnc_remote", description="Proxy Candle <-> GRBL con jog da telefono")
     p.add_argument("--port", help="porta seriale della CNC (es. COM3)")
     p.add_argument("--baud", type=int, default=115200)
-    p.add_argument("--http", type=int, default=8080)
+    p.add_argument("--http", type=int, default=80)
     p.add_argument("--pin", help="PIN a 4 cifre (default: casuale)")
     p.add_argument("--virtual", default="COM20,COM21", help="coppia com0com: lato Candle,lato daemon")
     p.add_argument("--link", default="/tmp/cnc-remote", help="Linux: symlink del pty per Candle")
@@ -150,11 +150,12 @@ def _main(argv=None) -> int:
             f.close()
         return 1
     pin = a.pin or f"{secrets.randbelow(10000):04d}"
-    info = f"http://{lan_ip()}:{a.http}  PIN {pin}"
+    port = "" if a.http == 80 else f":{a.http}"  # 80 is implied in http:// addresses
+    info = f"http://{lan_ip()}{port}  PIN {pin}"
     print(f"Apri sul telefono: {info}")
-    others = [ip for ip in all_ips() if ip != info.split("/")[2].split(":")[0]]
+    others = [ip for ip in all_ips() if ip != lan_ip()]
     if others:
-        print("Se non si apre, prova: " + "  ".join(f"http://{ip}:{a.http}" for ip in others))
+        print("Se non si apre, prova: " + "  ".join(f"http://{ip}{port}" for ip in others))
     print(f"In Candle usa la porta: {where}")
     if sys.platform == "win32":
         try:

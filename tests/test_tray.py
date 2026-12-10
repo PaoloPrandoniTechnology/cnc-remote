@@ -66,5 +66,5 @@ def test_main_quits_cleanly_via_tray(monkeypatch, capsys):
     qrs = []
     assert cli.main(["--port", "COM3", "--pin", "1234"]) == 0
     assert len(closed) == 2 and "stopped" in icons
-    assert qrs and qrs[0].endswith(":8080/#pin=1234")
+    assert qrs and qrs[0].endswith("/#pin=1234") and ":80" not in qrs[0]
     assert "Traceback" not in capsys.readouterr().err

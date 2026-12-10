@@ -64,15 +64,15 @@ così Candle non perde mai il conto durante una lavorazione.
    - Una seconda richiesta di amministratore per **aprire la porta web nel firewall** → **Sì**.
      Serve perché il telefono possa collegarsi. A ogni avvio il programma controlla il firewall di Windows
      e, se serve, con questa sola richiesta:
-     - apre la porta 8080 su qualsiasi rete (privata o pubblica);
+     - apre la porta 80 su qualsiasi rete (privata o pubblica);
      - toglie i blocchi su `cnc-remote.exe` (anche quelli creati premendo *Annulla* sull'avviso del firewall);
-     - toglie le regole che bloccano la porta 8080;
+     - toglie le regole che bloccano la porta 80;
      - disattiva l'opzione *"Blocca tutte le connessioni in ingresso"* se è attiva.
 
      Se trova il firewall di un antivirus (Norton, Kaspersky…), che non può modificare, te lo dice in una finestra.
 5. Nella finestra nera (la console) compare qualcosa come:
    ```
-   Apri sul telefono: http://192.168.1.10:8080  PIN 4821
+   Apri sul telefono: http://192.168.1.10  PIN 4821
    In Candle usa la porta: COM20
    ```
 6. **Apri Candle** e collegalo alla porta **`COM20`** (non più a quella USB).
@@ -82,7 +82,7 @@ così Candle non perde mai il conto durante una lavorazione.
 
    <img src="docs/screenshots/qr.png" width="240" alt="Finestra con il QR code">
 
-   In alternativa scrivi nel browser l'indirizzo mostrato (es. `http://192.168.1.10:8080`) e inserisci il PIN.
+   In alternativa scrivi nel browser l'indirizzo mostrato (es. `http://192.168.1.10`) e inserisci il PIN.
 
 Fatto! In basso a destra, vicino all'orologio, compare l'icona di CNC Remote.
 
@@ -135,7 +135,7 @@ Un altro programma sta usando la porta USB: chiudi Candle (o scollegalo) e riavv
 - Se anche un altro PC della stessa rete non apre la pagina e il firewall è a posto, il router potrebbe
   isolare i dispositivi tra loro ("isolamento client" / "AP isolation", spesso attivo sulle reti ospiti).
 - Se all'avvio hai risposto *No* alla richiesta per il firewall, riavvia il programma e rispondi *Sì*.
-- Un antivirus con firewall proprio (Norton, Kaspersky…) può bloccarlo: consenti la porta 8080.
+- Un antivirus con firewall proprio (Norton, Kaspersky…) può bloccarlo: consenti la porta 80.
 
 **Windows rifiuta il driver delle porte virtuali.**
 Se qualcosa va storto il programma non si chiude più in silenzio: compare una finestra con l'errore
@@ -161,7 +161,7 @@ Se lanci l'exe con delle opzioni, la finestra delle impostazioni non compare.
 |---|---|---|
 | `--port` | – | porta seriale della CNC (senza, elenca le porte disponibili) |
 | `--baud` | 115200 | velocità seriale |
-| `--http` | 8080 | porta della pagina web |
+| `--http` | 80 | porta della pagina web (80 = indirizzo senza numero) |
 | `--pin` | casuale | PIN a 4 cifre |
 | `--virtual` | COM20,COM21 | coppia di porte virtuali: lato Candle, lato programma |
 | `--link` | /tmp/cnc-remote | solo Linux: percorso della porta virtuale per Candle |
