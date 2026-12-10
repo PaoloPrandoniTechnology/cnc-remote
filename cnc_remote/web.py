@@ -47,7 +47,10 @@ def make_app(bridge, router, pin: str) -> web.Application:
         async def pump():
             while True:
                 line = (await q.get()).decode("latin-1").strip("\r\n")
-                await ws.send_json({"status" if line.startswith("<") else "line": line})
+                try:
+                    await ws.send_json({"status" if line.startswith("<") else "line": line})
+                except ConnectionError:  # socket closed under us
+                    return
 
         task = asyncio.create_task(pump())
         try:
@@ -57,8 +60,7 @@ def make_app(bridge, router, pin: str) -> web.Application:
         finally:
             task.cancel()
             bridge.listeners.remove(push)
-            if router.state == "Jog":
-                bridge.send_phone(REALTIME["cancel"])
+            bridge.send_phone(REALTIME["cancel"])  # GRBL ignores it unless jogging
         return ws
 
     app = web.Application()

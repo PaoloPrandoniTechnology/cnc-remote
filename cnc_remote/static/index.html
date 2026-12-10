@@ -22,7 +22,8 @@ select,input{font-size:20px;min-height:48px;width:100%}
 <script>
 const $=id=>document.getElementById(id);
 let ws,state="";
-const pin=localStorage.pin||(localStorage.pin=prompt("PIN"));
+let pin,opened;
+function getPin(){if(!localStorage.pin){const p=prompt("PIN");if(p)localStorage.pin=p}return localStorage.pin||""}
 const send=o=>ws&&ws.readyState==1&&ws.send(JSON.stringify(o));
 for(const [a,i] of [["X",0],["Y",1],["Z",2]])for(const s of [-1,1]){
   const b=document.createElement("button");b.textContent=a+(s<0?"−":"+");
@@ -34,11 +35,13 @@ $("feed").oninput=()=>$("fv").textContent=$("feed").value;
 function enable(){const ok=state=="Idle"||state=="Jog";
   document.querySelectorAll("#jog button").forEach(b=>b.classList.toggle("off",!ok))}
 function connect(){
+  pin=getPin();opened=false;
   ws=new WebSocket((location.protocol=="https:"?"wss://":"ws://")+location.host+"/ws?pin="+encodeURIComponent(pin));
   ws.onmessage=e=>{const m=JSON.parse(e.data);
     if(m.status){const p=m.status.slice(1,-1).split("|");state=p[0].split(":")[0];
       $("st").textContent=p.filter(x=>/^(MPos|WPos)/.test(x)).join("\n")?state+"\n"+p.filter(x=>/^(MPos|WPos)/.test(x)).join("\n"):state;enable()}
     else if(m.error)$("st").textContent="Errore: "+m.error};
-  ws.onclose=()=>{$("st").textContent="Disconnesso";state="";enable();setTimeout(connect,2000)}}
+  ws.onopen=()=>opened=true;
+  ws.onclose=()=>{if(!opened)localStorage.removeItem("pin");$("st").textContent="Disconnesso";state="";enable();setTimeout(connect,2000)}}
 connect();
 </script></body></html>

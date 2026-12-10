@@ -64,6 +64,23 @@ async def test_rt_hold_always_sent(env):
     assert b.sent == [b"!"]
 
 
+async def wait_listener(b):
+    for _ in range(100):
+        if b.listeners:
+            return
+        await asyncio.sleep(0.01)
+
+
+async def test_disconnect_with_idle_state_still_cancels(env):
+    b, r, c = await env()
+    r.from_grbl(b"<Idle|MPos:0,0,0>\r\n")
+    ws = await c.ws_connect("/ws?pin=1234")
+    await wait_listener(b)
+    await ws.close()
+    await asyncio.sleep(0.05)
+    assert b.sent == [b"\x85"]
+
+
 async def test_disconnect_during_jog_sends_cancel(env):
     b, r, c = await env()
     r.from_grbl(b"<Jog|MPos:0,0,0>\r\n")
