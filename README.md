@@ -113,8 +113,9 @@ a collegarsi direttamente alla CNC.
   sono disattivati (vedi la seconda immagine in alto).
 - Se il telefono perde la connessione mentre la macchina si sta spostando, lo spostamento viene fermato.
 - Ogni tocco sposta la macchina al massimo della distanza scelta (mai più di 100 mm).
-- **Il PIN è l'unica protezione:** usa il programma solo sulla tua rete, mai su una rete pubblica o
-  esposta a Internet. Dopo 20 PIN sbagliati il programma rifiuta tutti fino al riavvio.
+- **Il PIN è l'unica protezione:** usa il programma solo sulla tua rete di casa o del laboratorio.
+  Il programma apre la porta web nel firewall su qualsiasi rete: se il PC è collegato a una Wi-Fi
+  pubblica (bar, hotel…), **chiudi CNC Remote**. Dopo 20 PIN sbagliati il programma rifiuta tutti fino al riavvio.
 - **Riprendi** dal telefono fa ripartire anche una lavorazione messa in pausa da Candle: usalo con attenzione.
 - Il telefono non sostituisce il pulsante di emergenza della macchina.
 
@@ -135,11 +136,16 @@ Un altro programma sta usando la porta USB: chiudi Candle (o scollegalo) e riavv
 - Se anche un altro PC della stessa rete non apre la pagina e il firewall è a posto, il router potrebbe
   isolare i dispositivi tra loro ("isolamento client" / "AP isolation", spesso attivo sulle reti ospiti).
 - Se all'avvio hai risposto *No* alla richiesta per il firewall, riavvia il programma e rispondi *Sì*.
-- Un antivirus con firewall proprio (Norton, Kaspersky…) può bloccarlo: consenti la porta 80.
+- Se all'avvio compare l'avviso *"Sul PC c'è anche il firewall di: …"*, apri quell'antivirus e consenti
+  `cnc-remote.exe` (oppure la porta TCP 80 in ingresso): il programma non può farlo da solo.
+
+**"Porta HTTP 80 occupata".**
+Un altro programma (per esempio un server web come IIS) usa già la porta 80. Nella finestra delle
+impostazioni scrivi un'altra **Porta web**, per esempio `8080`: l'indirizzo diventerà `http://…:8080`.
 
 **Windows rifiuta il driver delle porte virtuali.**
-Se qualcosa va storto il programma non si chiude più in silenzio: compare una finestra con l'errore
-(e il messaggio di com0com). Il driver com0com è firmato ma è datato. Su alcuni PC con "Integrità della memoria" attiva
+In caso di problemi compare una finestra con l'errore e il messaggio di com0com. Il driver com0com è
+firmato ma è datato: su alcuni PC con "Integrità della memoria" attiva
 (Sicurezza di Windows → Sicurezza dispositivi → Isolamento core) viene bloccato.
 
 **Ho staccato il cavo USB.**
@@ -201,9 +207,10 @@ I file del driver com0com sono in `vendor/com0com/` (vedi `SOURCE.txt`).
 | `cnc_remote/bridge.py` | legge e scrive sulle porte seriali |
 | `cnc_remote/jog.py` | costruisce i comandi di jog e decide quando sono permessi |
 | `cnc_remote/web.py` + `static/index.html` | server web e pagina per il telefono |
-| `cnc_remote/virtual_port.py` | porte virtuali (com0com su Windows, pty su Linux) |
+| `cnc_remote/virtual_port.py` | porte virtuali (com0com su Windows, pty su Linux) e firewall di Windows |
 | `cnc_remote/settings_ui.py` | finestra delle impostazioni |
 | `cnc_remote/tray.py` | icona vicino all'orologio |
+| `cnc_remote/qr.py` | finestra con il QR code per il telefono |
 
 Il progetto e le decisioni di design sono descritti in `docs/superpowers/specs/`.
 
